@@ -12,7 +12,7 @@ node skel.mjs
 2. Ask the DM "does a 22 hit?" and read down to find the lowest number that hits.
 3. `dmg 13` (if that number is 13) rolls damage for every hit and shows piercing, necrotic and total.
 
-`dmg` alone reuses the last number. `13` alone just counts the hits. `new` starts a new volley, `ac` forgets the number, Enter shows the list again, `q` quits.
+`dmg` alone reuses the last number. `13` alone just counts the hits. `new` starts a new volley, `ac` forgets the number, Enter shows the list again, `q` quits. Up and down arrows recall earlier commands (kept in `~/.skel_history`). Ctrl-C stops a volley partway.
 
 - The sheet's custom action rolls +1 to hit and 1d6+6. The program keeps only the dice and applies a skeleton's +5 to hit, 1d6+3 piercing and 5 necrotic. Change these with `--bonus`, `--piercing` and `--necrotic`.
 - **`hit` and `dmg` post to the campaign's Game Log**, which shows the sheet's numbers.

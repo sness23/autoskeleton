@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // Tracks "Skeleton Archers - Volley" rolls from an open D&D Beyond character sheet.
 // Needs Chrome running with --remote-debugging-port=9222. See README.md.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import readline from 'node:readline';
 import { parseArgs } from 'node:util';
 import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
@@ -223,7 +226,31 @@ async function command(line) {
   console.log(HELP);
 }
 
+const historyFile = path.join(os.homedir(), '.skel_history');
+let history = [];
+try { history = JSON.parse(fs.readFileSync(historyFile, 'utf8')); } catch { /* first run */ }
+
+const tty = process.stdin.isTTY && process.stdout.isTTY;
+const rl = readline.createInterface({
+  input: process.stdin, output: tty ? process.stdout : undefined, terminal: tty,
+  prompt: '> ', history, historySize: 200, removeHistoryDuplicates: true,
+});
+if (tty) {
+  // Print above the prompt, so incoming rolls don't garble a half-typed command.
+  const log = console.log;
+  console.log = (...args) => {
+    readline.cursorTo(process.stdout, 0);
+    readline.clearLine(process.stdout, 0);
+    log(...args);
+    rl.prompt(true);
+  };
+  rl.on('history', h => { try { fs.writeFileSync(historyFile, JSON.stringify(h.filter(c => c.trim() !== 'q'))); } catch { /* history is optional */ } });
+  rl.on('SIGINT', () => { process.stdout.write('\n'); process.exit(0); }); // Ctrl-C stops a volley midway
+  rl.prompt();
+}
+
 let queue = Promise.resolve();
-readline.createInterface({ input: process.stdin })
-  .on('line', l => { queue = queue.then(() => command(l)).catch(e => console.log(`  ${e.message}`)); })
-  .on('close', () => { queue.then(() => command('q')); });
+rl.on('line', l => {
+  if (tty) rl.prompt();
+  queue = queue.then(() => command(l)).catch(e => console.log(`  ${e.message}`));
+}).on('close', () => { queue.then(() => command('q')); });
