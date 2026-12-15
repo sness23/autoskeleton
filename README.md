@@ -8,6 +8,7 @@ node skel.mjs
 ```
 
 1. `hit 62` rolls 62 attacks (or press to-hit on the sheet yourself). You get a list, highest to-hit first. DAMAGE ROLLS is a running sum: how many damage rolls to make if that number is the lowest that hits. Crits count twice, for the extra die.
+   Use `hita 62` for advantage on all of them, or `hitd 62` for disadvantage.
 2. Ask the DM "does a 22 hit?" and read down to find the lowest number that hits.
 3. `dmg 13` (if that number is 13) rolls damage for every hit and shows piercing, necrotic and total.
 

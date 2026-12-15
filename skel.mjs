@@ -12,6 +12,8 @@ const { values: opt } = parseArgs({ options: {
 } });
 const HELP = `commands:
   hit 62    roll 62 attacks (starts a new volley)
+  hita 62   the same, all with advantage
+  hitd 62   the same, all with disadvantage
   dmg 13    13 is the lowest number that hits: roll damage for every hit
   dmg       same, using the last number you gave
   13        just count the hits for 13, without rolling damage
@@ -49,7 +51,7 @@ async function connect(url) {
     ws.send(JSON.stringify({ id, method, params }));
   });
   const evaluate = async expression => {
-    const r = await send('Runtime.evaluate', { expression, returnByValue: true });
+    const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'page error');
     return r.result.value;
   };
@@ -95,6 +97,26 @@ const click = which => `(() => {
   return true;
 })()`;
 
+// Advantage and disadvantage are in the to-hit button's right-click menu, which resets each time it opens.
+const clickWith = choice => `(async () => {
+  const until = async f => { for (let i = 0; i < 40; i++) { const x = f(); if (x) return x; await new Promise(r => setTimeout(r, 25)); } };
+  const row = [...document.querySelectorAll('.ddbc-combat-attack')].find(r => r.innerText.includes(${JSON.stringify(opt.action)}));
+  const b = row?.querySelectorAll('button.integrated-dice__container')[0];
+  if (!b) return false;
+  const menu = () => [...document.querySelectorAll('[data-floating-ui-portal]')].find(p => /Roll With/i.test(p.innerText));
+  const item = re => [...(menu()?.querySelectorAll('button') ?? [])].find(x => re.test(x.innerText.trim()));
+  if (!menu()) b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+  const pick = await until(() => item(/^${choice}$/i));
+  if (!pick) throw new Error('no ${choice} option in the roll menu');
+  pick.click();
+  await new Promise(r => setTimeout(r, 75));
+  const roll = item(/^Roll/i);
+  if (!roll) throw new Error('no Roll button in the roll menu');
+  roll.click();
+  await until(() => !menu());
+  return true;
+})()`;
+
 // --- Output -----------------------------------------------------------------
 function report(list = true) {
   lastRoll = 0;
@@ -120,14 +142,14 @@ function take(messages) {
     if (m.data?.action !== opt.action || Number(m.dateTime) < started || seen.has(m.id)) continue;
     seen.add(m.id);
     for (const r of m.data.rolls) {
-      const roll = { type: r.rollType, total: r.result.total, constant: r.result.constant };
+      const roll = { type: r.rollType, total: r.result.total, constant: r.result.constant, kind: r.rollKind, dice: r.result.values };
       if (roll.type !== 'to hit' && roll.type !== 'damage') continue;
       if (roll.type === 'to hit' && volley.damage.length) console.log('\n--- new volley ---');
       volley = addRoll(volley, roll);
       lastRoll = Date.now();
       if (roll.type === 'to hit') {
         const a = attackResult(roll, Infinity, rules.hitBonus);
-        console.log(`#${volley.attacks.length} to hit ${a.total}${a.crit ? ' CRIT' : a.nat === 1 ? ' (nat 1)' : ''}`);
+        console.log(`#${volley.attacks.length} to hit ${a.total}${a.crit ? ' CRIT' : a.nat === 1 ? ' (nat 1)' : ''}${/advantage/.test(roll.kind) ? `   ${roll.kind}: ${roll.dice.join(', ')}` : ''}`);
       } else console.log(`#${volley.damage.length} damage d6: ${roll.total - roll.constant}`);
     }
   }
@@ -156,16 +178,18 @@ async function poll() {
 let running = true;
 const polling = (async () => { while (running) { await poll(); await sleep(250); } })();
 
-async function clickMany(which, n) {
+async function clickMany(which, n, choice) {
   const count = () => which ? volley.damage.length : volley.attacks.length;
   const before = count(), goal = before + n;
   const waitFor = async target => { for (let i = 0; i < 60 && count() < target; i++) await sleep(250); };
   await tab.send('Page.bringToFront'); // hidden tabs may not finish dice rolls
   for (let i = 0; i < n; i++) {
-    if (!await tab.evaluate(click(which))) throw new Error(`cannot see the "${opt.action}" buttons; open the Actions tab on the sheet`);
+    if (!await tab.evaluate(choice ? clickWith(choice) : click(which))) throw new Error(`cannot see the "${opt.action}" buttons; open the Actions tab on the sheet`);
     if (i === 0) {
       await waitFor(before + 1);
       if (count() === before) throw new Error('pressed the button once but no roll appeared, so stopping');
+      const kind = volley.attacks.at(-1)?.kind;
+      if (choice && kind !== choice) throw new Error(`asked for ${choice} but the sheet rolled "${kind || 'flat'}", so stopping`);
     }
     await sleep(200);
   }
@@ -173,19 +197,20 @@ async function clickMany(which, n) {
   if (count() < goal) console.log(`  clicked ${n} times, but ${goal - count()} rolls have not shown up`);
 }
 
-async function rollMany(which, n) {
+async function rollMany(which, n, choice) {
   clicking = true;
-  try { await clickMany(which, n); } finally { clicking = false; }
+  try { await clickMany(which, n, choice); } finally { clicking = false; }
   report();
 }
 
+const HIT = { hit: undefined, hita: 'advantage', hitd: 'disadvantage' };
 async function command(line) {
   const [cmd, arg] = line.trim().split(/\s+/);
   if (!cmd) return report();
   if (/^\d+$/.test(cmd)) { rules.ac = int(cmd); return report(false); }
   if (cmd === 'ac') { rules.ac = arg ? int(arg) : null; return report(!arg); }
   if (cmd === 'new') { volley = newVolley(); return console.log('--- new volley ---'); }
-  if (cmd === 'hit') { const n = int(arg); volley = newVolley(); console.log('--- new volley ---'); return rollMany(0, n); }
+  if (cmd in HIT) { const n = int(arg); volley = newVolley(); console.log('--- new volley ---'); return rollMany(0, n, HIT[cmd]); }
   if (cmd === 'dmg') {
     if (arg) rules.ac = int(arg);
     if (rules.ac === null) throw new Error('add the lowest number that hits, like: dmg 13');
