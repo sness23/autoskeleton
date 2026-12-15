@@ -1,0 +1,46 @@
+# autoskeleton
+
+## The CLI: `skel.mjs`
+Counts hits and adds up damage from your "Skeleton Archers - Volley" rolls. Needs Node 22+, and Chrome running with `--remote-debugging-port=9222` with your character sheet open on the Actions tab.
+
+```
+node skel.mjs
+```
+
+1. `hit 62` rolls 62 attacks (or press to-hit on the sheet yourself). You get a list, highest to-hit first. DAMAGE ROLLS is a running sum: how many damage rolls to make if that number is the lowest that hits. Crits count twice, for the extra die.
+2. Ask the DM "does a 22 hit?" and read down to find the lowest number that hits.
+3. `dmg 13` (if that number is 13) rolls damage for every hit and shows piercing, necrotic and total.
+
+`dmg` alone reuses the last number. `13` alone just counts the hits. `new` starts a new volley, `ac` forgets the number, Enter shows the list again, `q` quits.
+
+- The sheet's custom action rolls +1 to hit and 1d6+6. The program keeps only the dice and applies a skeleton's +5 to hit, 1d6+3 piercing and 5 necrotic. Change these with `--bonus`, `--piercing` and `--necrotic`.
+- **`hit` and `dmg` post to the campaign's Game Log**, which shows the sheet's numbers.
+- Run the tests with `node --test`.
+
+# Research notes
+
+Goal: a level-10 Necromancer wizard with a horde of skeletons. Their attacks should roll **inside the dndbeyond.com interface**, so the Game Log and the 3D dice show every skeleton rolling.
+
+## Files
+
+| File | What's in it |
+|------|--------------|
+| [existing-tools.md](existing-tools.md) | Chrome extensions, CLIs and other tools that work with D&D Beyond, and which of them are worth extending |
+| [ddb-internals.md](ddb-internals.md) | How those tools hook into D&D Beyond: auth token, message broker, Game Log events |
+| [necromancer-rules.md](necromancer-rules.md) | Which Necromancer this is, Animate Dead math, the Skeleton stat block, and a realistic horde size |
+| [design-options.md](design-options.md) | Four ways to build it, with a recommendation |
+
+## TL;DR
+
+- **Nothing does this off the shelf.** No extension or CLI rolls a horde of attacks into D&D Beyond. D&D Beyond itself has no "roll N attacks" button, and forum users who ask for one are pointed to the DMG's mob rules.
+- **The best base to extend is AboveVTT** (open source, AGPL-3.0). It already hooks D&D Beyond's internal **message broker** (`Symbol.for('@dndbeyond/message-broker-lib')`) and re-dispatches dice messages to the Game Log. That is exactly what we need.
+- **Beyond20** (GPL-3.0) is the other well-known open-source extension. It sends D&D Beyond rolls *out* to Roll20, Foundry or Discord, so it's less directly useful here.
+- **There is no public D&D Beyond API.** Everything above relies on undocumented internals that can break without notice. The Terms of Service reportedly restrict bots and automated tools, so this is a gray area: keep it personal-use and low-volume.
+- **Recommended plan:** a small Chrome MV3 extension of our own (or a fork of AboveVTT's dice code). It adds a "Skeleton Volley" panel to the character sheet, rolls N attacks, and sends them to the Game Log in **batched messages** (for example one message per 10 skeletons) instead of 100 separate ones. A cheaper fallback that needs no extension is to add the Skeleton as an **Extra** on the sheet and have a script click its attack button N times, which uses D&D Beyond's own dice.
+- **Horde size (new Arcana Unleashed Necromancer, checked on the live sheet):** create **48 per day**, keep up to **78** under control, and reach about **126** for one day by casting before and after a long rest. See [necromancer-rules.md](necromancer-rules.md).
+
+## Open questions
+
+1. ~~Which Necromancer?~~ ✅ The Arcana Unleashed Necromancer, in campaign Stormsworn.
+2. Is your DM using D&D Beyond **Campaigns + Game Log**, or a VTT (Roll20, Foundry, AboveVTT)? This decides where the rolls need to show up.
+3. Do you want one Game Log entry per skeleton (looks impressive, spams the log) or batched summaries?

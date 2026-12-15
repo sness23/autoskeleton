@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+// Tracks "Skeleton Archers - Volley" rolls from an open D&D Beyond character sheet.
+// Needs Chrome running with --remote-debugging-port=9222. See README.md.
+import readline from 'node:readline';
+import { parseArgs } from 'node:util';
+import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
+
+const { values: opt } = parseArgs({ options: {
+  ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
+  action: { type: 'string', default: 'Skeleton Archers - Volley' },
+  port: { type: 'string', default: '9222' }, help: { type: 'boolean', short: 'h' },
+} });
+const HELP = `commands:
+  hit 62    roll 62 attacks (starts a new volley)
+  dmg 13    13 is the lowest number that hits: roll damage for every hit
+  dmg       same, using the last number you gave
+  13        just count the hits for 13, without rolling damage
+  new       start a new volley, e.g. when everything missed
+  ac        forget the AC, for a new monster
+  (Enter)   show the list again
+  q         quit
+options: --ac N, --bonus N (to-hit, default ${SKELETON.hitBonus}), --piercing N (added to the d6, default ${SKELETON.dmgBonus}),
+         --necrotic N (per hit, default ${SKELETON.necrotic}), --action NAME, --port N`;
+if (opt.help) { console.log(HELP); process.exit(0); }
+
+const int = s => { const n = Number(s); if (!Number.isInteger(n)) throw new Error(`not a whole number: ${s}`); return n; };
+const rules = {
+  ac: opt.ac ? int(opt.ac) : null,
+  hitBonus: opt.bonus ? int(opt.bonus) : SKELETON.hitBonus,
+  dmgBonus: opt.piercing ? int(opt.piercing) : SKELETON.dmgBonus,
+  necrotic: opt.necrotic ? int(opt.necrotic) : SKELETON.necrotic,
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const started = Date.now();
+const seen = new Set();
+let volley = newVolley();
+
+// --- Chrome -----------------------------------------------------------------
+async function connect(url) {
+  const ws = new WebSocket(url);
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('cannot connect to the tab')); });
+  const waiting = new Map();
+  let id = 0;
+  ws.onmessage = e => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); waiting.delete(m.id); };
+  ws.onclose = () => { for (const f of waiting.values()) f({ error: { message: 'tab closed' } }); waiting.clear(); };
+  const send = (method, params = {}) => new Promise((ok, no) => {
+    if (ws.readyState !== WebSocket.OPEN) return no(new Error('tab closed'));
+    waiting.set(++id, m => m.error ? no(new Error(m.error.message)) : ok(m.result));
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  const evaluate = async expression => {
+    const r = await send('Runtime.evaluate', { expression, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'page error');
+    return r.result.value;
+  };
+  return { send, evaluate, close: () => ws.close() };
+}
+
+const BROKER = `window[Symbol.for('@dndbeyond/message-broker-lib')]`;
+
+async function findSheet() {
+  let tabs;
+  try { tabs = await (await fetch(`http://localhost:${opt.port}/json/list`)).json(); }
+  catch { throw new Error(`no Chrome on port ${opt.port}; start it with --remote-debugging-port=${opt.port}`); }
+  for (const t of tabs.filter(t => t.type === 'page' && /dndbeyond\.com\/characters\/\d+\/?([?#]|$)/.test(t.url))) {
+    const tab = await connect(t.webSocketDebuggerUrl);
+    // A sheet with no gameId is not linked to the campaign log.
+    if (await tab.evaluate(`!!${BROKER}?.gameId`)) return tab;
+    tab.close();
+  }
+  throw new Error('no character sheet tab linked to a campaign; open or reload the sheet');
+}
+
+// Subscribes once per page load, then hands over whatever has arrived since the last call.
+// The queue is per process, so two copies of this program don't take each other's rolls.
+const QUEUE = `window.__skel${process.pid}`;
+const DRAIN = `(() => {
+  const mb = ${BROKER};
+  if (!mb) return [];
+  if (!${QUEUE}) {
+    const q = ${QUEUE} = [];
+    mb.subscribe(m => { q.push(m); if (q.length > 1000) q.shift(); });
+  }
+  const mine = ${QUEUE}.splice(0).filter(m => m.eventType === 'dice/roll/fulfilled' && String(m.userId) === String(mb.userId));
+  return JSON.parse(JSON.stringify(mine));
+})()`;
+
+// Button 0 in the action's row is to-hit, button 1 is damage.
+// With a mouse, the dice buttons roll on pointerdown and ignore a plain click().
+const click = which => `(() => {
+  const row = [...document.querySelectorAll('.ddbc-combat-attack')].find(r => r.innerText.includes(${JSON.stringify(opt.action)}));
+  const b = row?.querySelectorAll('button.integrated-dice__container')[${which}];
+  if (!b) return false;
+  b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0 }));
+  return true;
+})()`;
+
+// --- Output -----------------------------------------------------------------
+function report(list = true) {
+  lastRoll = 0;
+  const s = summarize(volley, rules);
+  if (!s.attacks && !s.rolled) return console.log('  (no rolls yet)');
+  if (list && s.attacks && !s.rolled) {
+    console.log('\n  TO HIT   COUNT   DAMAGE ROLLS');
+    for (const r of toHitRows(volley, rules.hitBonus))
+      console.log(`  ${r.label.padStart(6)}   ${String(r.count).padStart(5)}   ${String(r.damageRolls ?? 'miss').padStart(12)}`);
+    if (s.hits === null) console.log('\n  Type dmg and the lowest number that hits, like: dmg 13');
+  }
+  if (s.hits !== null && s.attacks)
+    console.log(`\n  AC ${rules.ac}: ${s.hits} of ${s.attacks} hit, ${s.crits} crits. Damage rolls: ${s.rolled} of ${s.needed}`);
+  if (s.rolled) {
+    console.log(`  PIERCING ${s.piercing}   NECROTIC ${s.necrotic}   TOTAL ${s.total}`);
+    if (s.ignored) console.log(`  (${s.ignored} surplus damage rolls ignored)`);
+  }
+}
+
+let lastRoll = 0; // time of the newest roll not yet reported
+function take(messages) {
+  for (const m of messages.sort((a, b) => a.dateTime - b.dateTime)) {
+    if (m.data?.action !== opt.action || Number(m.dateTime) < started || seen.has(m.id)) continue;
+    seen.add(m.id);
+    for (const r of m.data.rolls) {
+      const roll = { type: r.rollType, total: r.result.total, constant: r.result.constant };
+      if (roll.type !== 'to hit' && roll.type !== 'damage') continue;
+      if (roll.type === 'to hit' && volley.damage.length) console.log('\n--- new volley ---');
+      volley = addRoll(volley, roll);
+      lastRoll = Date.now();
+      if (roll.type === 'to hit') {
+        const a = attackResult(roll, Infinity, rules.hitBonus);
+        console.log(`#${volley.attacks.length} to hit ${a.total}${a.crit ? ' CRIT' : a.nat === 1 ? ' (nat 1)' : ''}`);
+      } else console.log(`#${volley.damage.length} damage d6: ${roll.total - roll.constant}`);
+    }
+  }
+  // Wait for a pause, so a burst of rolls prints one list.
+  if (lastRoll && !clicking && Date.now() - lastRoll > 1500) report();
+}
+
+// --- Main -------------------------------------------------------------------
+let clicking = false;
+let tab = await findSheet().catch(e => { console.error(e.message); process.exit(1); });
+await tab.evaluate(DRAIN);
+console.log(`Watching "${opt.action}": +${rules.hitBonus} to hit, 1d6+${rules.dmgBonus} piercing, ${rules.necrotic} necrotic. Type ? for commands.`);
+
+let lost = false;
+async function poll() {
+  try {
+    take(await tab.evaluate(DRAIN));
+    if (lost) { lost = false; console.log('reconnected'); }
+  } catch (e) {
+    if (!lost) { lost = true; console.log(`lost the sheet (${e.message}); retrying...`); }
+    tab.close();
+    await sleep(1000);
+    tab = await findSheet().catch(() => tab);
+  }
+}
+let running = true;
+const polling = (async () => { while (running) { await poll(); await sleep(250); } })();
+
+async function clickMany(which, n) {
+  const count = () => which ? volley.damage.length : volley.attacks.length;
+  const before = count(), goal = before + n;
+  const waitFor = async target => { for (let i = 0; i < 60 && count() < target; i++) await sleep(250); };
+  await tab.send('Page.bringToFront'); // hidden tabs may not finish dice rolls
+  for (let i = 0; i < n; i++) {
+    if (!await tab.evaluate(click(which))) throw new Error(`cannot see the "${opt.action}" buttons; open the Actions tab on the sheet`);
+    if (i === 0) {
+      await waitFor(before + 1);
+      if (count() === before) throw new Error('pressed the button once but no roll appeared, so stopping');
+    }
+    await sleep(200);
+  }
+  await waitFor(goal);
+  if (count() < goal) console.log(`  clicked ${n} times, but ${goal - count()} rolls have not shown up`);
+}
+
+async function rollMany(which, n) {
+  clicking = true;
+  try { await clickMany(which, n); } finally { clicking = false; }
+  report();
+}
+
+async function command(line) {
+  const [cmd, arg] = line.trim().split(/\s+/);
+  if (!cmd) return report();
+  if (/^\d+$/.test(cmd)) { rules.ac = int(cmd); return report(false); }
+  if (cmd === 'ac') { rules.ac = arg ? int(arg) : null; return report(!arg); }
+  if (cmd === 'new') { volley = newVolley(); return console.log('--- new volley ---'); }
+  if (cmd === 'hit') { const n = int(arg); volley = newVolley(); console.log('--- new volley ---'); return rollMany(0, n); }
+  if (cmd === 'dmg') {
+    if (arg) rules.ac = int(arg);
+    if (rules.ac === null) throw new Error('add the lowest number that hits, like: dmg 13');
+    if (!volley.attacks.length) throw new Error('roll the attacks first, like: hit 62');
+    const s = summarize(volley, rules);
+    if (s.rolled >= s.needed) return report(false);
+    return rollMany(1, s.needed - s.rolled);
+  }
+  if (cmd === 'q') { running = false; await polling; process.exit(0); }
+  console.log(HELP);
+}
+
+let queue = Promise.resolve();
+readline.createInterface({ input: process.stdin })
+  .on('line', l => { queue = queue.then(() => command(l)).catch(e => console.log(`  ${e.message}`)); })
+  .on('close', () => { queue.then(() => command('q')); });
