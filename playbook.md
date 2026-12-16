@@ -11,6 +11,7 @@ python3 helper.py status        # are the sheet and map tabs answering?
 printf 'hp\nq\n' | node skel.mjs    # who is standing
 ```
 
+- The user's setup since 2026-12-15: the character sheet in Chrome on port 9222, the map in a second Chrome on 9223, both signed in as the player. Use the map on 9223 and leave the sheet in front on 9222. Both programs do this by themselves. Any sheet tabs on 9223 are ignored.
 - The map only loads while someone hosts the session (the user may do it from another browser). A "Disconnection" page means nobody is.
 - Ask the user to leave the mouse and browser zoom alone while a map job runs.
 
@@ -69,7 +70,7 @@ On 2026-12-15 the army was 48, A1 to E8 (one day's casting), in rows of 6. Check
 | What happened | Cause |
 |---|---|
 | Program hung with no output | The sheet tab had crashed in the background. Bringing it to the front reloads it |
-| No Actions or Extras tab | Browser zoomed in. Chrome shares one zoom between the sheet and the map, and a zoomed-in sheet becomes a tablet layout. `helper.py` handles it; for `hit` and `dmg`, the user must zoom out |
+| No Actions or Extras tab | Browser zoomed in. Within one browser, the sheet and the map share a zoom, and a zoomed-in sheet becomes a tablet layout. `helper.py` handles it; for `hit` and `dmg`, the user must zoom out |
 | `form` clicked the wrong place | The map had been panned. Fixed: it now measures where the map is |
 | Two new tokens on one square | The site does that sometimes. `form` separates them |
 | A map job took a minute per step | Reading every item the canvas draws. Read only the first |

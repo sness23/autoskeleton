@@ -8,23 +8,30 @@
   helper.py remove E9 E10 ...   DELETE skeletons from the sheet
   helper.py unmap E9 E10 ...    remove their tokens from the map; the sheet keeps them
 
-Needs Chrome on --remote-debugging-port=9222 and the Python websocket-client package.
+Needs Chrome on --remote-debugging-port=9222 (the map may be in a second one on 9223) and the Python websocket-client package.
 """
 import base64, json, pathlib, re, sys, time, urllib.request
 import websocket
 
-PORT = 9222
+PORTS = {"sheet": [9222], "map": [9223, 9222]}  # the map can be in a second browser; first one found is used
 SKEL = (pathlib.Path(__file__).parent / "skel.mjs").read_text()
 
 
 class Tab:
     def __init__(self, kind):
         pattern = {"sheet": r"dndbeyond\.com/characters/\d+/?([?#]|$)", "map": r"dndbeyond\.com/games/\d+"}[kind]
-        tabs = json.load(urllib.request.urlopen(f"http://localhost:{PORT}/json/list", timeout=5))
-        tabs = [t for t in tabs if t["type"] == "page" and re.search(pattern, t["url"])]
+        tabs = []
+        for port in PORTS[kind]:
+            try:
+                tabs = json.load(urllib.request.urlopen(f"http://localhost:{port}/json/list", timeout=5))
+            except OSError:
+                continue
+            tabs = [t for t in tabs if t["type"] == "page" and re.search(pattern, t["url"])]
+            if tabs:
+                break
         if len(tabs) != 1:
             sys.exit(f"expected one {kind} tab, found {len(tabs)}")
-        self.url, self.n = tabs[0]["url"], 0
+        self.url, self.n = f"{tabs[0]['url']} (port {port})", 0
         self.ws = websocket.create_connection(tabs[0]["webSocketDebuggerUrl"], suppress_origin=True, timeout=150)
 
     def send(self, method, **params):

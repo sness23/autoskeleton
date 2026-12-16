@@ -16,7 +16,7 @@ node --test --test-name-pattern='sorted' volley.test.mjs   # one test
 node --check skel.mjs                                # syntax check; skel.mjs has no tests
 ```
 
-Running needs Chrome on `--remote-debugging-port=9222` with the character sheet open on its Actions tab.
+Running needs Chrome on `--remote-debugging-port=9222` with the character sheet open on its Actions tab. The map is looked for in a second Chrome on 9223 first (`--map-port`), then on 9222.
 
 **`hit`, `hita`, `hitd` and `dmg` post to the shared campaign Game Log, which other players can see, and can't be undone.** To test without posting, use commands that don't roll (`13`, `ac`, `new`, Enter), or push fake messages into the running program's page queue, `window.__skel<pid>`. `DRAIN` and `take()` show the fields a message needs.
 

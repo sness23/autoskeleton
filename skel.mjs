@@ -12,7 +12,7 @@ import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation } from 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
   action: { type: 'string', default: 'Skeleton Archers - Volley' },
-  port: { type: 'string', default: '9222' }, help: { type: 'boolean', short: 'h' },
+  port: { type: 'string', default: '9222' }, 'map-port': { type: 'string', default: '9223' }, help: { type: 'boolean', short: 'h' },
 } });
 const HELP = `commands:
   hit 62    roll 62 attacks (starts a new volley); plain hit rolls one for each living skeleton
@@ -32,7 +32,8 @@ const HELP = `commands:
   form all 5         line them up in rows of 5 on the map, starting from the first one
   q         quit
 options: --ac N, --bonus N (to-hit, default ${SKELETON.hitBonus}), --piercing N (added to the d6, default ${SKELETON.dmgBonus}),
-         --necrotic N (per hit, default ${SKELETON.necrotic}), --action NAME, --port N`;
+         --necrotic N (per hit, default ${SKELETON.necrotic}), --action NAME,
+         --port N (sheet's browser, default 9222), --map-port N (map's browser, default 9223)`;
 if (opt.help) { console.log(HELP); process.exit(0); }
 
 const int = s => { const n = Number(s); if (!Number.isInteger(n)) throw new Error(`not a whole number: ${s}`); return n; };
@@ -177,8 +178,12 @@ async function showArmy() {
 // --- Maps VTT -----------------------------------------------------------------
 async function findMap() {
   const gameId = await tab.evaluate(`${BROKER}.gameId`);
-  const tabs = await (await fetch(`http://localhost:${opt.port}/json/list`)).json();
-  const t = tabs.find(t => t.type === 'page' && t.url.includes(`dndbeyond.com/games/${gameId}`));
+  // The map can be in a second browser, so the sheet stays in view. Otherwise use the sheet's browser.
+  let t;
+  for (const port of [opt['map-port'], opt.port]) {
+    const tabs = await fetch(`http://localhost:${port}/json/list`).then(r => r.json()).catch(() => []);
+    if (t = tabs.find(t => t.type === 'page' && t.url.includes(`dndbeyond.com/games/${gameId}`))) break;
+  }
   if (!t) throw new Error(`open the map first: https://www.dndbeyond.com/games/${gameId}`);
   return connect(t.webSocketDebuggerUrl);
 }

@@ -105,7 +105,7 @@ After a save, D&D Beyond sends a `character-sheet/character-update/fulfilled` me
 
 ## 6. Maps tokens
 
-`map` works in the `dndbeyond.com/games/<campaign id>` tab, which only shows a map while the DM is hosting.
+`map` and `form` work in the `dndbeyond.com/games/<campaign id>` tab, looked for on port 9223 and then 9222, which only shows a map while the DM is hosting.
 
 - **Placing:** it opens the Token Browser's Companions tab (`data-testid="token-browser-companions-tab"`), finds the row with the skeleton's name and the character's name, and presses its `token-browser-item-add-button`. The site picks the square.
 - **Avoiding duplicates:** the map is a canvas, so there are no token elements to look at. The program reads the tokens from the page's React state instead, where a skeleton's token has `type: 'COMPANION'`, the Extra's id as `entityId`, and an `ownerCharacterId`. It checks again after each press, and stops if the token didn't appear.

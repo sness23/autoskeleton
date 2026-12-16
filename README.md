@@ -31,7 +31,7 @@ HP is saved to your D&D Beyond character. An open sheet shows the old numbers un
 
 ### Maps VTT
 
-`map A` (or `map all`, `map B1-B5`) puts skeletons on the campaign map as named tokens. It skips destroyed ones and any already there. Your DM has to be hosting a session, and the map has to be open in the same Chrome. Everyone in the session sees the tokens. New ones line up in a row from the middle of the map.
+`map A` (or `map all`, `map B1-B5`) puts skeletons on the campaign map as named tokens. It skips destroyed ones and any already there. Your DM has to be hosting a session. Keep the map open in a second Chrome on `--remote-debugging-port=9223` (with its own `--user-data-dir`), so the sheet stays in view in the first one. If there's no map there, the program looks in the sheet's browser. Everyone in the session sees the tokens. New ones line up in a row from the middle of the map.
 
 `form all 5` arranges them in rows of 5 (also the default). The first skeleton stays where it is and the rest fill in to its right and below, so drag A1 where you want the block and run it again. It works for part of the army too, like `form B 10`. It works wherever you've dragged the map, and may lay the page out larger for a moment to reach skeletons that are off screen. It resets the map's zoom, and doesn't avoid walls or other tokens. Keep your hands off the mouse while it runs.
 
@@ -39,7 +39,7 @@ HP is saved to your D&D Beyond character. An open sheet shows the old numbers un
 
 ### Good to know
 
-- Keep the browser zoomed out enough to see the sheet's Actions tab. Zooming in on the map zooms the sheet too, and then the dice buttons disappear.
+- Keep the browser zoomed out enough to see the sheet's Actions tab. If the map is in the same browser, zooming in on it zooms the sheet too, and then the dice buttons disappear.
 - You can also ask Claude Code, in this folder, to run any of this for you, or to add and remove skeletons. `playbook.md` tells it how.
 - If it says a D&D Beyond tab is not answering, that tab has probably crashed. Click on it, reload it if needed, and try again. Skeleton HP is saved on D&D Beyond, so it isn't lost.
 - The sheet's custom action rolls +1 to hit and 1d6+6. The program keeps only the dice and applies a skeleton's +5 to hit, 1d6+3 piercing and 5 necrotic. Change these with `--bonus`, `--piercing` and `--necrotic`.
