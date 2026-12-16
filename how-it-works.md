@@ -101,6 +101,8 @@ HP is stored as the amount removed, not the amount left. Every change starts fro
 
 After a save, D&D Beyond sends a `character-sheet/character-update/fulfilled` message through the broker, but the open sheet doesn't redraw. Reload it to see the new HP. Editing a skeleton by hand on a sheet that hasn't been reloaded would save over the newer number.
 
+**Repeated messages:** the page sometimes announces each roll twice, with different message ids but the same `data.rollId` and the same result. `take()` counts each `rollId` once.
+
 ## 6. Maps tokens
 
 `map` works in the `dndbeyond.com/games/<campaign id>` tab, which only shows a map while the DM is hosting.

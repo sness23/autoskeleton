@@ -286,22 +286,30 @@ async function formUp(words) {
     let moved = 0;
     while (todo.length) {
       // Move one whose spot is free first, so two tokens never stack up.
-      const next = todo.findIndex(t => !todo.some(o => o !== t && near(tokens[o.s.id], t.to)));
+      const free = t => !todo.some(o => o !== t && near(tokens[o.s.id], t.to));
+      const next = todo.findIndex(free);
       if (next < 0) throw new Error('they are in each other\'s way; drag one aside and try again');
-      const [{ s, to }] = todo.splice(next, 1);
-      const from = screen(tokens[s.id]), dest = screen(to);
+      let { s, to } = todo[next];
+      const from = screen(tokens[s.id]);
+      let dest = screen(to);
       if (!await onMap(from) || !await onMap(dest)) throw new Error(`${s.name} or its new spot is off the screen or behind a panel`);
       // Select it and check the name in its menu before dragging, so nobody else's token gets moved.
       await mouse('mouseMoved', from); await sleep(80);
       await mouse('mousePressed', from, left); await mouse('mouseReleased', from, left); await sleep(350);
       const title = await map.evaluate(`(() => { let p = document.querySelector('[data-testid=edit-name-button]'); while (p && !p.innerText.trim()) p = p.parentElement; return p?.innerText.trim().split('\\n')[0].replace(/\\*$/, '') ?? ''; })()`);
-      if (title !== s.name) throw new Error(`expected ${s.name} at its spot but something else is there, so stopping`);
+      if (title !== s.name) {
+        // D&D Beyond sometimes puts two new tokens on one square. If the top one is also ours to move, move it first.
+        const top = todo.find(o => o.s.name === title && near(tokens[o.s.id], tokens[s.id]) && free(o));
+        if (top) { ({ s, to } = top); dest = screen(to); }
+      }
+      if (title !== s.name || !await onMap(dest)) throw new Error(`expected ${s.name} at its spot but something else is there, so stopping`);
       await mouse('mousePressed', from, { ...left, buttons: 1 }); await sleep(60);
       for (let i = 1; i <= 6; i++) { await mouse('mouseMoved', { x: from.x + (dest.x - from.x) * i / 6, y: from.y + (dest.y - from.y) * i / 6 }, { button: 'left', buttons: 1 }); await sleep(25); }
       await mouse('mouseReleased', dest, left);
       let ok = false;
       for (let i = 0; i < 12 && !ok; i++) { await sleep(150); ({ tokens } = await read()); ok = near(tokens[s.id], to); }
       if (!ok) throw new Error(`${s.name} did not land where expected, so stopping`);
+      todo.splice(todo.findIndex(t => t.s === s), 1);
       moved++;
     }
     console.log(`  in formation: ${chosen.length} skeletons, rows of ${perRow} (${moved} moved)`);
@@ -330,8 +338,10 @@ function report(list = true) {
 let lastRoll = 0; // time of the newest roll not yet reported
 function take(messages) {
   for (const m of messages.sort((a, b) => a.dateTime - b.dateTime)) {
-    if (m.data?.action !== opt.action || Number(m.dateTime) < started || seen.has(m.id)) continue;
-    seen.add(m.id);
+    // The page can announce one roll twice, with different message ids but the same rollId.
+    const id = m.data?.rollId ?? m.id;
+    if (m.data?.action !== opt.action || Number(m.dateTime) < started || seen.has(id)) continue;
+    seen.add(id);
     for (const r of m.data.rolls) {
       const roll = { type: r.rollType, total: r.result.total, constant: r.result.constant, kind: r.rollKind, dice: r.result.values };
       if (roll.type !== 'to hit' && roll.type !== 'damage') continue;
