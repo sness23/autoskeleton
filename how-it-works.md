@@ -1,0 +1,114 @@
+# How it talks to D&D Beyond
+
+D&D Beyond has no public API. Everything here works by remote-controlling a Chrome window where you are already logged in: pressing the same buttons you would, and listening to the messages the page receives. It was worked out by inspecting the live site in December 2026, so any site update can break it.
+
+```
+ you type "hit 62"
+        |
+   skel.mjs  (Node, in your terminal)
+        |  WebSocket to localhost:9222, Chrome DevTools Protocol
+        v
+   Chrome tab: your character sheet
+        |  1. press the dice button          ^  3. roll result arrives
+        v                                    |
+   D&D Beyond's own page code  <-->  Game Log service (wss://game-log-api-live.dndbeyond.com/v1)
+           2. rolls, animates, posts
+```
+
+## 1. Connecting to Chrome
+
+Chrome started with `--remote-debugging-port=9222` accepts commands from programs on the same computer. This is the Chrome DevTools Protocol (CDP), the same thing the F12 developer tools use.
+
+1. `GET http://localhost:9222/json/list` returns every open tab, each with a `webSocketDebuggerUrl`.
+2. `findSheet()` picks a tab whose URL is `dndbeyond.com/characters/<id>` and whose page is linked to a campaign.
+3. It opens a WebSocket to that tab and sends JSON commands. Only two are used:
+   - `Runtime.evaluate` runs JavaScript inside the page and returns the result.
+   - `Page.bringToFront` shows the tab, since hidden tabs may not finish dice rolls.
+
+`skel.mjs` never handles your password, cookies or tokens. The page is already logged in, and it does the talking.
+
+**Security:** while that port is open, any program on your computer can control that Chrome, including every site it's logged in to. Use a separate Chrome profile just for D&D, and close it when you're done.
+
+## 2. Pressing the dice buttons
+
+The page script finds the attack row (`.ddbc-combat-attack`) containing the action's name. In that row, the first `button.integrated-dice__container` is to-hit and the second is damage.
+
+- **Normal roll:** send the button a `pointerdown` event with `pointerType: 'mouse'`. The site rolls on press, so a scripted `.click()` does nothing.
+- **Advantage or disadvantage:** send `contextmenu` (a right-click), pick the option in the menu, and press its Roll button. The menu resets to flat each time it opens, so the choice can't carry over.
+
+D&D Beyond makes the roll. The program never generates or edits a die result.
+
+After the first press, the program waits for a roll of the right kind to appear, and stops if none does. Then it presses the rest, about 200 ms apart.
+
+## 3. Hearing the results
+
+The page has an internal message broker that carries the Game Log:
+
+```js
+const mb = window[Symbol.for('@dndbeyond/message-broker-lib')];
+mb.subscribe(message => { /* every Game Log message */ });
+```
+
+The program subscribes once per page load and puts messages in a queue on the page. It empties the queue every 250 ms. It keeps a message only if it is:
+
+- a finished roll (`eventType: 'dice/roll/fulfilled'`)
+- from your user
+- for the watched action
+- newer than when the program started, and not already counted
+
+Because it listens to the log and not to its own presses, rolls you make by hand are counted the same way.
+
+A to-hit message, trimmed to the parts that matter:
+
+```json
+{
+  "id": "<uuid>",
+  "dateTime": "1797316363827",
+  "gameId": "<campaign id>",
+  "userId": "<user id>",
+  "eventType": "dice/roll/fulfilled",
+  "data": {
+    "action": "Skeleton Archers - Volley",
+    "rolls": [{
+      "rollType": "to hit",
+      "rollKind": "",
+      "result": { "constant": 1, "values": [9], "total": 10, "text": "9+1" }
+    }]
+  }
+}
+```
+
+`rollType` is `to hit` or `damage`. `rollKind` is `advantage`, `disadvantage`, or empty for a flat roll; with advantage, `values` holds both dice.
+
+If a sheet's broker has no `gameId`, it isn't linked to the campaign and its rolls stay off the shared log. Reloading the sheet usually fixes that.
+
+## 4. Turning rolls into hits and damage
+
+This part is ordinary arithmetic in `volley.mjs`, with no D&D Beyond involved. The sheet's bonuses are wrong for a skeleton, so the program recovers the die as `total - constant` and adds the skeleton's own bonuses. That's why the Game Log and the program show different totals.
+
+## What Claude does from the chat
+
+Claude Code uses the same debug port, through small throwaway scripts that aren't in this repo. It has done three things `skel.mjs` doesn't:
+
+- **Read the character.** It asks for a short-lived token with `POST https://auth-service.dndbeyond.com/v1/cobalt-token`, using the page's login, then reads `GET https://character-service.dndbeyond.com/character/v5/character/<id>`. That returns ability scores, feats, features, custom actions and Extras. The token is used inside the page and isn't printed or saved.
+- **Taken screenshots** of the tab with `Page.captureScreenshot`.
+- **Edited Extras**, by working the sheet's own controls (below).
+
+### Adding a named skeleton to Extras
+
+1. Extras tab > Manage Extras > category **Summoned**, and search `skeleton`.
+2. Press Add on the row named exactly "Skeleton" whose source is exactly "Monster Manual". The one marked (2014) has AC 13, not 14.
+3. Click the new row and open Customize.
+4. Fill in Max HP (23) and Name (A1) by focusing each field, sending the text with `Input.insertText`, then pressing Tab. The sheet saves when the field loses focus.
+
+Read the character data afterwards to confirm it saved. In that data, an Extra is an entry in `creatures` with its own `id`, `name` and `removedHitPoints`. `groupId` 6 is Summoned and 2 is Familiar. The max HP override is stored separately, in `characterValues` with `typeId` 43 and the creature's id as `valueId`.
+
+## What breaks first
+
+| Symptom | Likely cause |
+|---|---|
+| "cannot see the buttons" | The sheet isn't on the Actions tab, or the site renamed its CSS classes |
+| "pressed the button once but no roll appeared" | The site changed how the dice buttons respond |
+| "no character sheet tab linked to a campaign" | Reload the sheet; if that fails, the broker has changed |
+
+D&D Beyond's terms reportedly restrict automated tools; we haven't checked the current wording. Keep this personal and low-volume. Rolls it makes go to the shared Game Log, where the rest of the table can see them.

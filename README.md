@@ -27,6 +27,7 @@ Goal: a level-10 Necromancer wizard with a horde of skeletons. Their attacks sho
 | File | What's in it |
 |------|--------------|
 | [existing-tools.md](existing-tools.md) | Chrome extensions, CLIs and other tools that work with D&D Beyond, and which of them are worth extending |
+| [how-it-works.md](how-it-works.md) | How the program controls the sheet and hears the rolls. Start here for the technical side |
 | [ddb-internals.md](ddb-internals.md) | How those tools hook into D&D Beyond: auth token, message broker, Game Log events |
 | [necromancer-rules.md](necromancer-rules.md) | Which Necromancer this is, Animate Dead math, the Skeleton stat block, and a realistic horde size |
 | [design-options.md](design-options.md) | Four ways to build it, with a recommendation |
