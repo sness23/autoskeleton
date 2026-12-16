@@ -34,6 +34,7 @@ const HELP = `commands:
   hurt failed 28     after a save: hurt only those who failed (or: hurt passed 14)
   map A     put squad A on the Maps VTT (same targets as hurt); skips any already there
   form all 5         line them up in rows of 5 on the map, starting from the first one
+  form save keep     remember where everyone is now, under a name; form keep puts them back
   q         quit
 options: --ac N, --bonus N (to-hit, default ${SKELETON.hitBonus}), --piercing N (added to the d6, default ${SKELETON.dmgBonus}),
          --necrotic N (per hit, default ${SKELETON.necrotic}), --action NAME,
@@ -365,11 +366,39 @@ const VIEW = `(async () => {
   return { x: b.x + b.width / 2 + far.x * unit, y: b.y + b.height / 2 - far.y * unit, unit };
 })()`;
 
+// Saved arrangements: { name: { scale, spots: { A1: { x, y } } } }. They only make sense on the map they were saved on.
+const layoutFile = new URL('./layouts.json', import.meta.url);
+const loadLayouts = () => fs.existsSync(layoutFile) ? JSON.parse(fs.readFileSync(layoutFile, 'utf8')) : {};
+
+async function saveLayout(name) {
+  // Short names would look like squads.
+  if (!/^[a-z][a-z0-9]{2,}$/.test(name ?? '') || ['all', 'save'].includes(name)) throw new Error('give it a name of 3 or more letters, like: form save keep');
+  const army = await loadArmy();
+  const map = await findMap();
+  try {
+    const { tokens, scales } = await map.evaluate(readMap(army[0].ownerId));
+    if (scales.length !== 1) throw new Error('cannot tell the size of this map\'s squares');
+    const placed = sortArmy(army).filter(s => tokens[s.id]);
+    if (!placed.length) throw new Error('no skeletons on the map');
+    const layouts = loadLayouts();
+    const verb = layouts[name] ? 'replaced' : 'saved';
+    layouts[name] = { scale: scales[0], spots: Object.fromEntries(placed.map(s => [s.name, tokens[s.id]])) };
+    fs.writeFileSync(layoutFile, JSON.stringify(layouts, null, 1) + '\n');
+    console.log(`  ${verb} "${name}" with ${placed.length} skeletons; form ${name} puts them back`);
+  } finally { map.close(); }
+}
+
 async function formUp(words) {
+  if (words[0]?.toLowerCase() === 'save') return saveLayout(words[1]?.toLowerCase());
+  const layoutName = words.length === 1 ? words[0].toLowerCase() : '';
+  const layouts = loadLayouts();
+  const layout = Object.hasOwn(layouts, layoutName) ? layouts[layoutName] : null;
+  if (!layout && /^[a-z]{3,}$/.test(layoutName) && layoutName !== 'all') throw new Error(`no arrangement called ${layoutName}; saved: ${Object.keys(layouts).join(' ') || 'none'}`);
+  if (layout) words = ['all'];
   let perRow = 5;
   if (words.length > 1 && /^\d+$/.test(words.at(-1))) perRow = int(words.at(-1)), words = words.slice(0, -1);
   if (perRow < 1) throw new Error('rows need at least 1 skeleton');
-  const chosen = pick(await loadArmy(), words).filter(s => hp(s) > 0);
+  const chosen = pick(await loadArmy(), words).filter(s => hp(s) > 0 && (!layout || layout.spots[s.name]));
   if (!chosen.length) throw new Error('those are all destroyed');
   const map = await findMap();
   try {
@@ -379,7 +408,9 @@ async function formUp(words) {
     if (scales.length !== 1) throw new Error('cannot tell the size of this map\'s squares');
     const missing = chosen.filter(s => !tokens[s.id]);
     if (missing.length) throw new Error(`not on the map yet: ${missing.map(s => s.name).join(' ')} (use the map command)`);
-    const spots = formation(tokens[chosen[0].id], chosen.length, perRow, scales[0] * 10);
+    const square = scales[0] * 10;
+    if (layout && Math.abs(layout.scale - scales[0]) > 1e-6) throw new Error(`"${layoutName}" was saved on a different map`);
+    const spots = layout ? chosen.map(s => layout.spots[s.name]) : formation(tokens[chosen[0].id], chosen.length, perRow, square);
     await map.send('Page.bringToFront');
     let view;
     const screen = p => ({ x: view.x + p.x * view.unit, y: view.y - p.y * view.unit });
@@ -403,7 +434,9 @@ async function formUp(words) {
     while (todo.length) {
       // Move one whose spot is free first, so two tokens never stack up.
       const free = t => !todo.some(o => o !== t && near(tokens[o.s.id], t.to));
-      const next = todo.findIndex(free);
+      const clear = t => !todo.some(o => o !== t && Math.hypot(tokens[o.s.id].x - t.to.x, tokens[o.s.id].y - t.to.y) < square * 0.85);
+      const roomy = todo.findIndex(clear); // better not to cover half of one that moves later
+      const next = roomy >= 0 ? roomy : todo.findIndex(free);
       if (next < 0) throw new Error('they are in each other\'s way; drag one aside and try again');
       let { s, to } = todo[next];
       const from = screen(tokens[s.id]);
@@ -418,7 +451,8 @@ async function formUp(words) {
         const top = todo.find(o => o.s.name === title && near(tokens[o.s.id], tokens[s.id]) && free(o));
         if (top) { ({ s, to } = top); dest = screen(to); }
       }
-      if (title !== s.name || !await onMap(dest)) throw new Error(`expected ${s.name} at its spot but something else is there, so stopping`);
+      // Don't check the destination again here: the token's own menu may cover it until the drag starts.
+      if (title !== s.name) throw new Error(`expected ${s.name} at its spot but something else is there, so stopping`);
       await mouse('mousePressed', from, { ...left, buttons: 1 }); await sleep(60);
       for (let i = 1; i <= 6; i++) { await mouse('mouseMoved', { x: from.x + (dest.x - from.x) * i / 6, y: from.y + (dest.y - from.y) * i / 6 }, { button: 'left', buttons: 1 }); await sleep(25); }
       await mouse('mouseReleased', dest, left);
@@ -428,7 +462,7 @@ async function formUp(words) {
       todo.splice(todo.findIndex(t => t.s === s), 1);
       moved++;
     }
-    console.log(`  in formation: ${chosen.length} skeletons, rows of ${perRow} (${moved} moved)`);
+    console.log(`  in formation: ${chosen.length} skeletons, ${layout ? `"${layoutName}"` : `rows of ${perRow}`} (${moved} moved)`);
   } finally { map.close(); }
 }
 

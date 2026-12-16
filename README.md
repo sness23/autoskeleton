@@ -49,6 +49,8 @@ Bonuses: STR +0, DEX +3, CON +2, INT -2, WIS -1, CHA -3. In the Game Log it show
 
 `form all 5` arranges them in rows of 5 (also the default). The first skeleton stays where it is and the rest fill in to its right and below, so drag A1 where you want the block and run it again. It works for part of the army too, like `form B 10`. It works wherever you've dragged the map, and may lay the page out larger for a moment to reach skeletons that are off screen. It resets the map's zoom, and doesn't avoid walls or other tokens. Keep your hands off the mouse while it runs.
 
+`form save NAME` remembers where everyone is standing, and `form NAME` puts them back. `form keep` is five separate squads inside the walls of Old Owl Well. An arrangement only works on the map it was saved on, and saving the same name again replaces it.
+
  Players don't see HP on their own tokens; use `hp`.
 
 ### Good to know

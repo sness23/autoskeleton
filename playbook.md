@@ -47,6 +47,7 @@ echo q > /path/in/scratchpad/in
 | Add skeletons | `python3 helper.py add E9 E10` |
 | Put them on the map | `map E9-E10` in `skel.mjs` |
 | Line everyone up | `form all 6` in `skel.mjs` |
+| Save or restore an arrangement | `form save NAME`, `form NAME` in `skel.mjs` (`form keep` is the squads inside Old Owl Well) |
 | Take tokens off the map | `python3 helper.py unmap E9 E10` |
 | Delete from the sheet | `python3 helper.py remove E9 E10` (after `unmap`) |
 | See prepared spells | `python3 helper.py spells` |
@@ -58,6 +59,10 @@ echo q > /path/in/scratchpad/in
 - After `map`, run `form`: new tokens land in a row from the middle of the view.
 
 On 2026-12-15 the army was 48, A1 to E8 (one day's casting), in rows of 6. Check `hp` for the truth.
+
+### Arranging them around scenery
+
+To place squads by hand-picked squares: take a picture of the map (`helper.py shot map FILE`), draw the column and row of each square on it, choose clear ones by eye, then drag each skeleton there with the same name checks as `form`. Finish with `form save NAME`. One square is `tokenScale` x 10 map units. Choose spots only from what the picture shows, never from hidden map data. Groups 8 or more squares apart can't share a Fireball.
 
 ## Rules that matter
 
@@ -76,4 +81,5 @@ On 2026-12-15 the army was 48, A1 to E8 (one day's casting), in rows of 6. Check
 | Two new tokens on one square | The site does that sometimes. `form` separates them |
 | A map job took a minute per step | Reading every item the canvas draws. Read only the first |
 | Click missed a token | The zoom or view changed during the job. Run it again |
+| A token's target looked blocked | Its own pop-up menu was covering it. The menu goes away when the drag starts |
 | Select tool turned itself off | Its button is a toggle |
