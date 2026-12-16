@@ -59,6 +59,17 @@ Your AC and slots change on the sheet right away. `off` doesn't give the slot ba
 
 `map A` (or `map all`, `map B1-B5`) puts skeletons on the campaign map as named tokens. It skips destroyed ones and any already there. Your DM has to be hosting a session. Keep the map open in a second Chrome on `--remote-debugging-port=9223` (with its own `--user-data-dir`), so the sheet stays in view in the first one. If there's no map there, the program looks in the sheet's browser. Everyone in the session sees the tokens. New ones line up in a row from the middle of the map.
 
+`move` shifts skeletons by squares, keeping their shape:
+
+```
+move C2 up 3             one skeleton
+move A left 2 down 1     a whole squad
+move A1-A5 D east 4      several at once
+move back                undo the last move or form (until you quit)
+```
+
+Directions are up, down, left, right, or north, south, east, west, written out in full. It won't put them on top of your other skeletons or your familiar; then nobody moves. It can't see walls, enemies or other players' tokens, so check the map first. One square is 5 feet.
+
 `form all 5` arranges them in rows of 5 (also the default). The first skeleton stays where it is and the rest fill in to its right and below, so drag A1 where you want the block and run it again. It works for part of the army too, like `form B 10`. It works wherever you've dragged the map, and may lay the page out larger for a moment to reach skeletons that are off screen. It resets the map's zoom, and doesn't avoid walls or other tokens. Keep your hands off the mouse while it runs.
 
 `form save NAME` remembers where everyone is standing, and `form NAME` puts them back. `form keep` is five separate squads inside the walls of Old Owl Well. An arrangement only works on the map it was saved on, and saving the same name again replaces it.

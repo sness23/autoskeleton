@@ -7,7 +7,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { parseArgs } from 'node:util';
 import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
-import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, SAVES, rollSaves, splitSaves } from './army.mjs';
+import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
 import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
 
 const { values: opt } = parseArgs({ options: {
@@ -33,6 +33,9 @@ const HELP = `commands:
             add adv or dis at the end for advantage or disadvantage
   save dex A1-A8     the same when you don't know the DC; then: dc 15
   hurt failed 28     after a save: hurt only those who failed (or: hurt passed 14)
+  move C2 up 3       move skeletons on the map by squares: up down left right (or north south...)
+  move A left 2 down 1   a whole squad, keeping its shape
+  move back          undo the last move or form
   mage               cast Mage Armor on yourself: uses a 1st-level slot, AC +3
   shield             cast Shield: uses a 1st-level slot, AC +5
   mage off           take the bonus off when it ends (or: shield off)
@@ -443,6 +446,97 @@ async function saveLayout(name) {
   } finally { map.close(); }
 }
 
+const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 0.05;
+let lastSpots = null; // where skeletons were before the last move or form: { scale, chosen, spots }
+
+async function readSpots(map, chosen) {
+  const { tokens, scales } = await map.evaluate(readMap(chosen[0].ownerId));
+  if (scales.length !== 1) throw new Error('cannot tell the size of this map\'s squares');
+  const missing = chosen.filter(s => !tokens[s.id]);
+  if (missing.length) throw new Error(`not on the map yet: ${missing.map(s => s.name).join(' ')} (use the map command)`);
+  return { tokens, scale: scales[0], square: scales[0] * 10 };
+}
+
+// Drags each skeleton to its spot, checking its name first. Returns how many moved.
+async function dragTo(map, chosen, spots, tokens, square) {
+  const read = () => map.evaluate(readMap(chosen[0].ownerId));
+  lastSpots = { scale: square / 10, chosen, spots: chosen.map(s => tokens[s.id]) };
+  await map.send('Page.bringToFront');
+  let view;
+  const screen = p => ({ x: view.x + p.x * view.unit, y: view.y - p.y * view.unit });
+  const measure = async () => { view = await map.evaluate(VIEW); if (!view) throw new Error('cannot tell where the map is on screen; reload the map and try again'); };
+  const mouse = (type, p, extra = {}) => map.send('Input.dispatchMouseEvent', { type, ...p, ...extra });
+  const onMap = p => map.evaluate(`document.elementFromPoint(${p.x}, ${p.y})?.tagName === 'CANVAS'`);
+  const left = { button: 'left', clickCount: 1 };
+
+  const todo = chosen.map((s, i) => ({ s, to: spots[i] })).filter(({ s, to }) => !near(tokens[s.id], to));
+  const allVisible = async () => { for (const { s, to } of todo) if (!await onMap(screen(tokens[s.id])) || !await onMap(screen(to))) return false; return true; };
+  await measure();
+  if (!await allVisible()) {
+    // Lay the page out larger for a moment. This ends by itself when we disconnect from the tab.
+    const resize = k => map.send('Emulation.setDeviceMetricsOverride', { width: Math.round(1600 * k), height: Math.round(1100 * k), deviceScaleFactor: 0, mobile: false });
+    await resize(1); await sleep(1000);
+    const w = await map.evaluate('innerWidth');
+    if (w < 1500) { await resize(1600 / w); await sleep(1000); }
+    await measure();
+  }
+  let moved = 0;
+  while (todo.length) {
+    // Move one whose spot is free first, so two tokens never stack up.
+    const free = t => !todo.some(o => o !== t && near(tokens[o.s.id], t.to));
+    const clear = t => !todo.some(o => o !== t && Math.hypot(tokens[o.s.id].x - t.to.x, tokens[o.s.id].y - t.to.y) < square * 0.85);
+    const roomy = todo.findIndex(clear); // better not to cover half of one that moves later
+    const next = roomy >= 0 ? roomy : todo.findIndex(free);
+    if (next < 0) throw new Error('they are in each other\'s way; drag one aside and try again');
+    let { s, to } = todo[next];
+    const from = screen(tokens[s.id]);
+    let dest = screen(to);
+    if (!await onMap(from) || !await onMap(dest)) throw new Error(`${s.name} or its new spot is off the screen or behind a panel`);
+    // Select it and check the name in its menu before dragging, so nobody else's token gets moved.
+    await mouse('mouseMoved', from); await sleep(80);
+    await mouse('mousePressed', from, left); await mouse('mouseReleased', from, left); await sleep(350);
+    const title = await map.evaluate(`(() => { let p = document.querySelector('[data-testid=edit-name-button]'); while (p && !p.innerText.trim()) p = p.parentElement; return p?.innerText.trim().split('\\n')[0].replace(/\\*$/, '') ?? ''; })()`);
+    if (title !== s.name) {
+      // D&D Beyond sometimes puts two new tokens on one square. If the top one is also ours to move, move it first.
+      const top = todo.find(o => o.s.name === title && near(tokens[o.s.id], tokens[s.id]) && free(o));
+      if (top) { ({ s, to } = top); dest = screen(to); }
+    }
+    // Don't check the destination again here: the token's own menu may cover it until the drag starts.
+    if (title !== s.name) throw new Error(`expected ${s.name} at its spot but something else is there, so stopping`);
+    await mouse('mousePressed', from, { ...left, buttons: 1 }); await sleep(60);
+    for (let i = 1; i <= 6; i++) { await mouse('mouseMoved', { x: from.x + (dest.x - from.x) * i / 6, y: from.y + (dest.y - from.y) * i / 6 }, { button: 'left', buttons: 1 }); await sleep(25); }
+    await mouse('mouseReleased', dest, left);
+    let ok = false;
+    for (let i = 0; i < 12 && !ok; i++) { await sleep(150); ({ tokens } = await read()); ok = near(tokens[s.id], to); }
+    if (!ok) throw new Error(`${s.name} did not land where expected, so stopping`);
+    todo.splice(todo.findIndex(t => t.s === s), 1);
+    moved++;
+  }
+  return moved;
+}
+
+async function move(words) {
+  const back = words.length === 1 && words[0].toLowerCase() === 'back';
+  if (back && !lastSpots) throw new Error('nothing to move back');
+  const plan = back ? null : parseMove(words);
+  const chosen = back ? lastSpots.chosen : pick(await loadArmy(), plan.who).filter(s => hp(s) > 0);
+  if (!chosen.length) throw new Error('those are all destroyed');
+  const map = await findMap();
+  try {
+    const { tokens, scale, square } = await readSpots(map, chosen);
+    if (back && Math.abs(lastSpots.scale - scale) > 1e-6) throw new Error('that was on a different map');
+    const spots = back ? lastSpots.spots : chosen.map(s => ({ x: tokens[s.id].x + plan.right * square, y: tokens[s.id].y + plan.up * square }));
+    // Only your own tokens can be checked. Never mention others here: they may be hidden by the DM.
+    const moving = new Set(chosen.map(s => String(s.id)));
+    const names = new Map((await loadArmy()).map(s => [String(s.id), s.name]));
+    const inWay = Object.keys(tokens).filter(id => !moving.has(id) && spots.some(p => Math.hypot(p.x - tokens[id].x, p.y - tokens[id].y) < square * 0.5));
+    if (inWay.length) throw new Error(`in the way: ${inWay.map(id => names.get(id) ?? 'your familiar').join(' ')}; nobody moved`);
+    const moved = await dragTo(map, chosen, spots, tokens, square);
+    const feet = back ? 0 : Math.max(Math.abs(plan.right), Math.abs(plan.up)) * 5;
+    console.log(back ? `  moved ${moved} back` : `  moved ${moved}: ${feet} feet${feet > 30 ? ' (their speed is 30, so more than one move)' : ''}`);
+  } finally { map.close(); }
+}
+
 async function formUp(words) {
   if (words[0]?.toLowerCase() === 'save') return saveLayout(words[1]?.toLowerCase());
   const layoutName = words.length === 1 ? words[0].toLowerCase() : '';
@@ -457,66 +551,10 @@ async function formUp(words) {
   if (!chosen.length) throw new Error('those are all destroyed');
   const map = await findMap();
   try {
-    const read = () => map.evaluate(readMap(chosen[0].ownerId));
-    const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 0.05;
-    let { tokens, scales } = await read();
-    if (scales.length !== 1) throw new Error('cannot tell the size of this map\'s squares');
-    const missing = chosen.filter(s => !tokens[s.id]);
-    if (missing.length) throw new Error(`not on the map yet: ${missing.map(s => s.name).join(' ')} (use the map command)`);
-    const square = scales[0] * 10;
-    if (layout && Math.abs(layout.scale - scales[0]) > 1e-6) throw new Error(`"${layoutName}" was saved on a different map`);
+    const { tokens, scale, square } = await readSpots(map, chosen);
+    if (layout && Math.abs(layout.scale - scale) > 1e-6) throw new Error(`"${layoutName}" was saved on a different map`);
     const spots = layout ? chosen.map(s => layout.spots[s.name]) : formation(tokens[chosen[0].id], chosen.length, perRow, square);
-    await map.send('Page.bringToFront');
-    let view;
-    const screen = p => ({ x: view.x + p.x * view.unit, y: view.y - p.y * view.unit });
-    const measure = async () => { view = await map.evaluate(VIEW); if (!view) throw new Error('cannot tell where the map is on screen; reload the map and try again'); };
-    const mouse = (type, p, extra = {}) => map.send('Input.dispatchMouseEvent', { type, ...p, ...extra });
-    const onMap = p => map.evaluate(`document.elementFromPoint(${p.x}, ${p.y})?.tagName === 'CANVAS'`);
-    const left = { button: 'left', clickCount: 1 };
-
-    const todo = chosen.map((s, i) => ({ s, to: spots[i] })).filter(({ s, to }) => !near(tokens[s.id], to));
-    const allVisible = async () => { for (const { s, to } of todo) if (!await onMap(screen(tokens[s.id])) || !await onMap(screen(to))) return false; return true; };
-    await measure();
-    if (!await allVisible()) {
-      // Lay the page out larger for a moment. This ends by itself when we disconnect from the tab.
-      const resize = k => map.send('Emulation.setDeviceMetricsOverride', { width: Math.round(1600 * k), height: Math.round(1100 * k), deviceScaleFactor: 0, mobile: false });
-      await resize(1); await sleep(1000);
-      const w = await map.evaluate('innerWidth');
-      if (w < 1500) { await resize(1600 / w); await sleep(1000); }
-      await measure();
-    }
-    let moved = 0;
-    while (todo.length) {
-      // Move one whose spot is free first, so two tokens never stack up.
-      const free = t => !todo.some(o => o !== t && near(tokens[o.s.id], t.to));
-      const clear = t => !todo.some(o => o !== t && Math.hypot(tokens[o.s.id].x - t.to.x, tokens[o.s.id].y - t.to.y) < square * 0.85);
-      const roomy = todo.findIndex(clear); // better not to cover half of one that moves later
-      const next = roomy >= 0 ? roomy : todo.findIndex(free);
-      if (next < 0) throw new Error('they are in each other\'s way; drag one aside and try again');
-      let { s, to } = todo[next];
-      const from = screen(tokens[s.id]);
-      let dest = screen(to);
-      if (!await onMap(from) || !await onMap(dest)) throw new Error(`${s.name} or its new spot is off the screen or behind a panel`);
-      // Select it and check the name in its menu before dragging, so nobody else's token gets moved.
-      await mouse('mouseMoved', from); await sleep(80);
-      await mouse('mousePressed', from, left); await mouse('mouseReleased', from, left); await sleep(350);
-      const title = await map.evaluate(`(() => { let p = document.querySelector('[data-testid=edit-name-button]'); while (p && !p.innerText.trim()) p = p.parentElement; return p?.innerText.trim().split('\\n')[0].replace(/\\*$/, '') ?? ''; })()`);
-      if (title !== s.name) {
-        // D&D Beyond sometimes puts two new tokens on one square. If the top one is also ours to move, move it first.
-        const top = todo.find(o => o.s.name === title && near(tokens[o.s.id], tokens[s.id]) && free(o));
-        if (top) { ({ s, to } = top); dest = screen(to); }
-      }
-      // Don't check the destination again here: the token's own menu may cover it until the drag starts.
-      if (title !== s.name) throw new Error(`expected ${s.name} at its spot but something else is there, so stopping`);
-      await mouse('mousePressed', from, { ...left, buttons: 1 }); await sleep(60);
-      for (let i = 1; i <= 6; i++) { await mouse('mouseMoved', { x: from.x + (dest.x - from.x) * i / 6, y: from.y + (dest.y - from.y) * i / 6 }, { button: 'left', buttons: 1 }); await sleep(25); }
-      await mouse('mouseReleased', dest, left);
-      let ok = false;
-      for (let i = 0; i < 12 && !ok; i++) { await sleep(150); ({ tokens } = await read()); ok = near(tokens[s.id], to); }
-      if (!ok) throw new Error(`${s.name} did not land where expected, so stopping`);
-      todo.splice(todo.findIndex(t => t.s === s), 1);
-      moved++;
-    }
+    const moved = await dragTo(map, chosen, spots, tokens, square);
     console.log(`  in formation: ${chosen.length} skeletons, ${layout ? `"${layoutName}"` : `rows of ${perRow}`} (${moved} moved)`);
   } finally { map.close(); }
 }
@@ -644,6 +682,7 @@ async function command(line) {
   if (cmd === 'hp') return showArmy();
   if (cmd === 'map') return placeOnMap(args);
   if (cmd === 'form') return formUp(args);
+  if (cmd === 'move') return move(args);
   if (cmd === 'hurt' || cmd === 'heal') return changeHp(args, cmd === 'hurt' ? hurt : heal);
   if (cmd === 'undo') {
     if (!undoStack.length) throw new Error('nothing to undo');

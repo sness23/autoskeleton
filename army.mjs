@@ -79,3 +79,20 @@ export const formation = (first, n, perRow, square) => Array.from({ length: n },
   x: first.x + (i % perRow) * square,
   y: first.y - Math.floor(i / perRow) * square,
 }));
+
+const WAYS = { up: [0, 1], north: [0, 1], down: [0, -1], south: [0, -1], left: [-1, 0], west: [-1, 0], right: [1, 0], east: [1, 0] };
+// "A1-A5 left 2 down 1" -> who moves and how many squares right and up. Single letters aren't directions, because E is a squad.
+export function parseMove(words) {
+  const at = words.findIndex(w => Object.hasOwn(WAYS, w.toLowerCase()));
+  const help = 'say who, which way and how many squares, like: move C2 up 3';
+  if (at < 1) throw new Error(help);
+  let right = 0, up = 0;
+  for (let i = at; i < words.length;) {
+    const way = words[i++].toLowerCase();
+    if (!Object.hasOwn(WAYS, way)) throw new Error(help);
+    const n = /^\d+$/.test(words[i] ?? '') ? Number(words[i++]) : 1;
+    right += WAYS[way][0] * n; up += WAYS[way][1] * n;
+  }
+  if (!right && !up) throw new Error('that would leave them where they are');
+  return { who: words.slice(0, at), right, up };
+}

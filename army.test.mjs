@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pick, hurt, heal, hp, alive, grid, isLabel, formation, rollSaves, splitSaves } from './army.mjs';
+import { pick, hurt, heal, hp, alive, grid, isLabel, formation, parseMove, rollSaves, splitSaves } from './army.mjs';
 
 const sk = (name, removed = 0, temp = 0) => ({ id: name, name, max: 23, removed, temp });
 const army = ['B2', 'A10', 'A1', 'A2', 'A3', 'B1'].map(n => sk(n));
@@ -48,4 +48,11 @@ test('saves: advantage and disadvantage use two dice each', () => {
   assert.deepEqual(rollSaves(two, dice, -1, 'adv').map(r => r.total), [16, 8]);
   assert.deepEqual(rollSaves(two, dice, -1, 'dis').map(r => r.total), [2, 7]);
   assert.throws(() => rollSaves(two, [1, 2, 3], 0, 'adv'), /expected 4 dice/);
+});
+test('move: directions add up, and a number is optional', () => {
+  assert.deepEqual(parseMove(['A1-A5', 'left', '2', 'down', '1']), { who: ['A1-A5'], right: -2, up: -1 });
+  assert.deepEqual(parseMove(['E', 'C2', 'North']), { who: ['E', 'C2'], right: 0, up: 1 });
+  assert.throws(() => parseMove(['up', '3']), /say who/);
+  assert.throws(() => parseMove(['A1', '3', 'up']) && parseMove(['A1', 'up', '3', 'x']), /say who/);
+  assert.throws(() => parseMove(['A1', 'up', '1', 'down', '1']), /where they are/);
 });

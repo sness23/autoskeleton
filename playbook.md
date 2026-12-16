@@ -47,6 +47,7 @@ echo q > /path/in/scratchpad/in
 |---|---|
 | Add skeletons | `python3 helper.py add E9 E10` |
 | Put them on the map | `map E9-E10` in `skel.mjs` |
+| Move some of them | `move C2 up 3`, `move A left 2 down 1`, `move back` in `skel.mjs` |
 | Line everyone up | `form all 6` in `skel.mjs` |
 | Save or restore an arrangement | `form save NAME`, `form NAME` in `skel.mjs` (`form keep` is the squads inside Old Owl Well) |
 | Take tokens off the map | `python3 helper.py unmap E9 E10` |
@@ -64,6 +65,10 @@ On 2026-12-15 the army was 48, A1 to E8 (one day's casting), in rows of 6. Check
 ### Arranging them around scenery
 
 To place squads by hand-picked squares: take a picture of the map (`helper.py shot map FILE`), draw the column and row of each square on it, choose clear ones by eye, then drag each skeleton there with the same name checks as `form`. Finish with `form save NAME`. One square is `tokenScale` x 10 map units. Choose spots only from what the picture shows, never from hidden map data. Groups 8 or more squares apart can't share a Fireball.
+
+### Positioning them during a game
+
+Take a picture first (`helper.py shot map FILE`), count squares from what it shows, then use `move`. Take another picture after and tell the user what is newly visible. `move` doesn't know about walls, enemies or other players, so that check is yours. `move back` only works in the same run. If `move` or `form` stops because something else is on a square, don't guess what it is or look it up: it may be a token the DM has hidden. Say only that the move stopped.
 
 ## Rules that matter
 
