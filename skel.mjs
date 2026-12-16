@@ -252,8 +252,39 @@ async function placeOnMap(words) {
   } finally { map.close(); }
 }
 
-// Screen position of a map point at 100% zoom: the map's origin is the window's center, 50 px per unit.
-const UNIT = 50;
+// Where the map's origin is on screen, and pixels per map unit. The page doesn't expose its camera, so this
+// watches one redraw and reads the position of the map's background, which is the farthest thing drawn.
+const VIEW = `(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const tool = document.querySelector('[data-testid=select-tool]');
+  const canvas = [...document.querySelectorAll('canvas')].find(c => c.dataset.engine);
+  const gl = canvas?.getContext('webgl2');
+  if (!gl) return null;
+  let far = null;
+  let seen = false;
+  const look = () => {
+    // Only the first thing drawn in each redraw: asking the graphics card about all of them takes a minute.
+    if (seen) return;
+    seen = true;
+    queueMicrotask(() => { seen = false; });
+    const p = gl.getParameter(gl.CURRENT_PROGRAM);
+    const read = name => { const l = p && gl.getUniformLocation(p, name); return l && gl.getUniform(p, l); };
+    const m = read('modelViewMatrix'), proj = read('projectionMatrix');
+    if (m && proj && m[0] === 1 && m[5] === 1 && (!far || m[14] <= far.z)) far = { z: m[14], x: m[12], y: m[13], px: proj[0], py: proj[5] };
+  };
+  const draws = ['drawElements', 'drawArrays', 'drawElementsInstanced'];
+  for (const k of draws) { const real = gl[k]; gl[k] = function (...a) { look(); return real.apply(gl, a); }; }
+  try {
+    // The map only redraws when something changes, and the select tool is a toggle: leave it on.
+    document.querySelector('[data-dd-action-name="Reset Zoom"]').click();
+    if (/__active/.test(tool.className)) { tool.click(); await wait(300); }
+    tool.click();
+    await wait(1000);
+  } finally { for (const k of draws) delete gl[k]; }
+  if (!far) return null;
+  const b = canvas.getBoundingClientRect(), unit = far.px * b.width / 2;
+  return { x: b.x + b.width / 2 + far.x * unit, y: b.y + b.height / 2 - far.y * unit, unit };
+})()`;
 
 async function formUp(words) {
   let perRow = 5;
@@ -271,18 +302,24 @@ async function formUp(words) {
     if (missing.length) throw new Error(`not on the map yet: ${missing.map(s => s.name).join(' ')} (use the map command)`);
     const spots = formation(tokens[chosen[0].id], chosen.length, perRow, scales[0] * 10);
     await map.send('Page.bringToFront');
-    const view = await map.evaluate(`(async () => {
-      document.querySelector('[data-testid=select-tool]').click();
-      document.querySelector('[data-dd-action-name="Reset Zoom"]').click();
-      await new Promise(r => setTimeout(r, 800));
-      return { x: innerWidth / 2, y: innerHeight / 2 };
-    })()`);
-    const screen = p => ({ x: view.x + p.x * UNIT, y: view.y - p.y * UNIT });
+    let view;
+    const screen = p => ({ x: view.x + p.x * view.unit, y: view.y - p.y * view.unit });
+    const measure = async () => { view = await map.evaluate(VIEW); if (!view) throw new Error('cannot tell where the map is on screen; reload the map and try again'); };
     const mouse = (type, p, extra = {}) => map.send('Input.dispatchMouseEvent', { type, ...p, ...extra });
     const onMap = p => map.evaluate(`document.elementFromPoint(${p.x}, ${p.y})?.tagName === 'CANVAS'`);
     const left = { button: 'left', clickCount: 1 };
 
     const todo = chosen.map((s, i) => ({ s, to: spots[i] })).filter(({ s, to }) => !near(tokens[s.id], to));
+    const allVisible = async () => { for (const { s, to } of todo) if (!await onMap(screen(tokens[s.id])) || !await onMap(screen(to))) return false; return true; };
+    await measure();
+    if (!await allVisible()) {
+      // Lay the page out larger for a moment. This ends by itself when we disconnect from the tab.
+      const resize = k => map.send('Emulation.setDeviceMetricsOverride', { width: Math.round(1600 * k), height: Math.round(1100 * k), deviceScaleFactor: 0, mobile: false });
+      await resize(1); await sleep(1000);
+      const w = await map.evaluate('innerWidth');
+      if (w < 1500) { await resize(1600 / w); await sleep(1000); }
+      await measure();
+    }
     let moved = 0;
     while (todo.length) {
       // Move one whose spot is free first, so two tokens never stack up.

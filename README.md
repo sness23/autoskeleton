@@ -33,7 +33,7 @@ HP is saved to your D&D Beyond character. An open sheet shows the old numbers un
 
 `map A` (or `map all`, `map B1-B5`) puts skeletons on the campaign map as named tokens. It skips destroyed ones and any already there. Your DM has to be hosting a session, and the map has to be open in the same Chrome. Everyone in the session sees the tokens. New ones line up in a row from the middle of the map.
 
-`form all 5` arranges them in rows of 5 (also the default). The first skeleton stays where it is and the rest fill in to its right and below, so drag A1 where you want the block and run it again. It works for part of the army too, like `form B 10`. It resets the map's zoom, needs everyone to fit on the screen, and doesn't avoid walls or other tokens. Keep your hands off the mouse while it runs.
+`form all 5` arranges them in rows of 5 (also the default). The first skeleton stays where it is and the rest fill in to its right and below, so drag A1 where you want the block and run it again. It works for part of the army too, like `form B 10`. It works wherever you've dragged the map, and may lay the page out larger for a moment to reach skeletons that are off screen. It resets the map's zoom, and doesn't avoid walls or other tokens. Keep your hands off the mouse while it runs.
 
  Players don't see HP on their own tokens; use `hp`.
 
