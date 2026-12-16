@@ -108,6 +108,8 @@ After a save, D&D Beyond sends a `character-sheet/character-update/fulfilled` me
 - **Placing:** it opens the Token Browser's Companions tab (`data-testid="token-browser-companions-tab"`), finds the row with the skeleton's name and the character's name, and presses its `token-browser-item-add-button`. The site picks the square.
 - **Avoiding duplicates:** the map is a canvas, so there are no token elements to look at. The program reads the tokens from the page's React state instead, where a skeleton's token has `type: 'COMPANION'`, the Extra's id as `entityId`, and an `ownerCharacterId`. It checks again after each press, and stops if the token didn't appear.
 
+- **Moving (`form`):** it presses Reset Zoom, which puts the map's origin at the center of the window at 50 CSS pixels per map unit, then drags tokens with `Input.dispatchMouseEvent`. One square is the map's `tokenScale` times 10. Before each drag it clicks the token and checks the name in its menu, so it can't move someone else's, and afterwards it checks where the token landed. Any surprise stops it.
+
 **That state includes tokens the DM has hidden from players.** The page script returns only the character's own companions. Never print or save the rest: it spoils the game.
 
 ## What Claude does from the chat

@@ -38,7 +38,7 @@ Things that aren't obvious from one file:
 
 - **Skeletons live on D&D Beyond, not locally.** They are the Extras whose names look like `A1`; there is no local state file. `hurt` and `heal` write to the real character (`undo` reverses them), through the page's login rather than by pressing buttons. The familiar is an unlabelled Extra and must stay untouched.
 
-- **Never reveal hidden map contents.** The Maps page's React state includes tokens the DM has hidden. The user is a player. Filter to their own companions inside the page (`placedIds`), and don't dump that state while debugging.
+- **Never reveal hidden map contents.** The Maps page's React state includes tokens the DM has hidden. The user is a player. Filter to their own companions inside the page (`readMap`), and don't dump that state while debugging.
 
 ### D&D Beyond page behaviour
 

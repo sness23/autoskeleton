@@ -57,3 +57,9 @@ export function grid(army) {
   }
   return lines.join('\n');
 }
+
+// Map positions for n tokens in rows, filling right then down from the first one. Up is +y.
+export const formation = (first, n, perRow, square) => Array.from({ length: n }, (_, i) => ({
+  x: first.x + (i % perRow) * square,
+  y: first.y - Math.floor(i / perRow) * square,
+}));

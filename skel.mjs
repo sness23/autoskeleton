@@ -7,7 +7,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { parseArgs } from 'node:util';
 import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
-import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid } from './army.mjs';
+import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation } from './army.mjs';
 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
@@ -29,6 +29,7 @@ const HELP = `commands:
   heal A3 12         give HP back; doesn't raise the dead
   undo      reverse the last hurt or heal
   map A     put squad A on the Maps VTT (same targets as hurt); skips any already there
+  form all 5         line them up in rows of 5 on the map, starting from the first one
   q         quit
 options: --ac N, --bonus N (to-hit, default ${SKELETON.hitBonus}), --piercing N (added to the d6, default ${SKELETON.dmgBonus}),
          --necrotic N (per hit, default ${SKELETON.necrotic}), --action NAME, --port N`;
@@ -182,17 +183,22 @@ async function findMap() {
 
 // The map is drawn on a canvas, so the tokens are read from React's state. That state also holds
 // everything the DM has hidden: return only this character's own companions, never anything else.
-const placedIds = ownerId => `(() => {
+const readMap = ownerId => `(() => {
   const root = document.querySelector('[data-testid=select-tool]');
   let f = root?.[Object.keys(root).find(k => k.startsWith('__reactFiber'))];
   if (!f) throw new Error('no map showing; is your DM hosting a session?');
   while (f.return) f = f.return;
-  const ids = new Set(), seen = new Set(), stack = [f.stateNode?.current ?? f];
+  const tokens = {}, scales = new Set(), seen = new Set(), stack = [f.stateNode?.current ?? f];
   const look = (v, depth) => {
     if (!v || typeof v !== 'object' || v instanceof Node || v.stateNode || v.containerInfo || seen.has(v) || depth > 5) return;
     seen.add(v);
-    if ('entityId' in v && 'position' in v) { if (v.type === 'COMPANION' && Number(v.ownerCharacterId) === ${ownerId}) ids.add(String(v.entityId)); return; }
-    for (const k of Object.keys(v).slice(0, 1000)) try { look(v[k], depth + 1); } catch {}
+    if ('entityId' in v && 'position' in v) {
+      if (v.type === 'COMPANION' && Number(v.ownerCharacterId) === ${ownerId}) tokens[v.entityId] = { x: v.position[0], y: v.position[1] };
+      return;
+    }
+    if (typeof v.tokenScale === 'number') scales.add(v.tokenScale);
+    // "scenarios" is the catalogue of other maps
+    for (const k of Object.keys(v).slice(0, 1000)) if (k !== 'scenarios') try { look(v[k], depth + 1); } catch {}
   };
   while (stack.length) {
     const x = stack.pop();
@@ -201,7 +207,7 @@ const placedIds = ownerId => `(() => {
     if (x.sibling) stack.push(x.sibling);
     if (x.child) stack.push(x.child);
   }
-  return [...ids];
+  return { tokens, scales: [...scales] };
 })()`;
 
 // Presses + beside one skeleton in the Token Browser's Companions list. Names there end in * once customized.
@@ -228,7 +234,7 @@ async function placeOnMap(words) {
   const chosen = pick(await loadArmy(), words).filter(s => hp(s) > 0);
   const map = await findMap();
   try {
-    const placed = async () => new Set(await map.evaluate(placedIds(chosen[0]?.ownerId ?? 0)));
+    const placed = async () => new Set(Object.keys((await map.evaluate(readMap(chosen[0]?.ownerId ?? 0))).tokens));
     const already = await placed();
     const todo = chosen.filter(s => !already.has(String(s.id)));
     if (!todo.length) return console.log('  nothing to add: they are already on the map or destroyed');
@@ -241,6 +247,62 @@ async function placeOnMap(words) {
       console.log(`  placed ${s.name}`);
     }
     console.log(`  ${todo.length} added, ${chosen.length - todo.length} already there`);
+  } finally { map.close(); }
+}
+
+// Screen position of a map point at 100% zoom: the map's origin is the window's center, 50 px per unit.
+const UNIT = 50;
+
+async function formUp(words) {
+  let perRow = 5;
+  if (words.length > 1 && /^\d+$/.test(words.at(-1))) perRow = int(words.at(-1)), words = words.slice(0, -1);
+  if (perRow < 1) throw new Error('rows need at least 1 skeleton');
+  const chosen = pick(await loadArmy(), words).filter(s => hp(s) > 0);
+  if (!chosen.length) throw new Error('those are all destroyed');
+  const map = await findMap();
+  try {
+    const read = () => map.evaluate(readMap(chosen[0].ownerId));
+    const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 0.05;
+    let { tokens, scales } = await read();
+    if (scales.length !== 1) throw new Error('cannot tell the size of this map\'s squares');
+    const missing = chosen.filter(s => !tokens[s.id]);
+    if (missing.length) throw new Error(`not on the map yet: ${missing.map(s => s.name).join(' ')} (use the map command)`);
+    const spots = formation(tokens[chosen[0].id], chosen.length, perRow, scales[0] * 10);
+    await map.send('Page.bringToFront');
+    const view = await map.evaluate(`(async () => {
+      document.querySelector('[data-testid=select-tool]').click();
+      document.querySelector('[data-dd-action-name="Reset Zoom"]').click();
+      await new Promise(r => setTimeout(r, 800));
+      return { x: innerWidth / 2, y: innerHeight / 2 };
+    })()`);
+    const screen = p => ({ x: view.x + p.x * UNIT, y: view.y - p.y * UNIT });
+    const mouse = (type, p, extra = {}) => map.send('Input.dispatchMouseEvent', { type, ...p, ...extra });
+    const onMap = p => map.evaluate(`document.elementFromPoint(${p.x}, ${p.y})?.tagName === 'CANVAS'`);
+    const left = { button: 'left', clickCount: 1 };
+
+    const todo = chosen.map((s, i) => ({ s, to: spots[i] })).filter(({ s, to }) => !near(tokens[s.id], to));
+    let moved = 0;
+    while (todo.length) {
+      // Move one whose spot is free first, so two tokens never stack up.
+      const next = todo.findIndex(t => !todo.some(o => o !== t && near(tokens[o.s.id], t.to)));
+      if (next < 0) throw new Error('they are in each other\'s way; drag one aside and try again');
+      const [{ s, to }] = todo.splice(next, 1);
+      const from = screen(tokens[s.id]), dest = screen(to);
+      if (!await onMap(from) || !await onMap(dest)) throw new Error(`${s.name} or its new spot is off the screen or behind a panel`);
+      // Select it and check the name in its menu before dragging, so nobody else's token gets moved.
+      await mouse('mouseMoved', from); await sleep(80);
+      await mouse('mousePressed', from, left); await mouse('mouseReleased', from, left); await sleep(350);
+      const title = await map.evaluate(`(() => { let p = document.querySelector('[data-testid=edit-name-button]'); while (p && !p.innerText.trim()) p = p.parentElement; return p?.innerText.trim().split('\\n')[0].replace(/\\*$/, '') ?? ''; })()`);
+      if (title !== s.name) throw new Error(`expected ${s.name} at its spot but something else is there, so stopping`);
+      await mouse('mousePressed', from, { ...left, buttons: 1 }); await sleep(60);
+      for (let i = 1; i <= 6; i++) { await mouse('mouseMoved', { x: from.x + (dest.x - from.x) * i / 6, y: from.y + (dest.y - from.y) * i / 6 }, { button: 'left', buttons: 1 }); await sleep(25); }
+      await mouse('mouseReleased', dest, left);
+      let ok = false;
+      for (let i = 0; i < 12 && !ok; i++) { await sleep(150); ({ tokens } = await read()); ok = near(tokens[s.id], to); }
+      if (!ok) throw new Error(`${s.name} did not land where expected, so stopping`);
+      moved++;
+    }
+    console.log(`  in formation: ${chosen.length} skeletons, rows of ${perRow} (${moved} moved)`);
   } finally { map.close(); }
 }
 
@@ -349,6 +411,7 @@ async function command(line) {
   }
   if (cmd === 'hp') return showArmy();
   if (cmd === 'map') return placeOnMap(args);
+  if (cmd === 'form') return formUp(args);
   if (cmd === 'hurt' || cmd === 'heal') return changeHp(args, cmd === 'hurt' ? hurt : heal);
   if (cmd === 'undo') {
     if (!undoStack.length) throw new Error('nothing to undo');

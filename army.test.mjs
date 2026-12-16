@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pick, hurt, heal, hp, alive, grid, isLabel } from './army.mjs';
+import { pick, hurt, heal, hp, alive, grid, isLabel, formation } from './army.mjs';
 
 const sk = (name, removed = 0, temp = 0) => ({ id: name, name, max: 23, removed, temp });
 const army = ['B2', 'A10', 'A1', 'A2', 'A3', 'B1'].map(n => sk(n));
@@ -33,4 +33,7 @@ test('counts the living and draws the grid', () => {
 });
 test('only labelled Extras count, not the familiar', () => {
   assert.deepEqual(['A1', 'AB12', null, 'Skeleton', 'a1'].map(isLabel), [true, true, false, false, false]);
+});
+test('formation fills rows to the right and down from the first skeleton', () => {
+  assert.deepEqual(formation({ x: 1, y: 1 }, 5, 2, 0.5), [{ x: 1, y: 1 }, { x: 1.5, y: 1 }, { x: 1, y: 0.5 }, { x: 1.5, y: 0.5 }, { x: 1, y: 0 }]);
 });
