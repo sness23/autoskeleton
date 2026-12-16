@@ -1,0 +1,59 @@
+// Skeleton HP bookkeeping, no I/O. A skeleton is {id, name: 'A1', max, removed, temp}.
+
+const split = name => { const m = /^([A-Z]+)(\d+)$/.exec(name); return m && { squad: m[1], num: Number(m[2]) }; };
+export const isLabel = name => !!split(name ?? '');
+export const hp = s => Math.max(0, s.max - s.removed);
+export const alive = army => army.filter(s => hp(s) > 0);
+
+// A1..A10, then B1..; AA comes after Z.
+export const sortArmy = army => [...army].sort((a, b) => {
+  const x = split(a.name), y = split(b.name);
+  return x.squad.length - y.squad.length || x.squad.localeCompare(y.squad) || x.num - y.num;
+});
+
+// Words like "A1", "A1-A5", "A1-5", "A8-B3", "A" (whole squad) or "all", with spaces or commas between.
+export function pick(army, words) {
+  const sorted = sortArmy(army);
+  const at = label => {
+    const i = sorted.findIndex(s => s.name === label);
+    if (i < 0) throw new Error(`no skeleton called ${label}`);
+    return i;
+  };
+  const chosen = new Set();
+  for (const word of words.join(',').toUpperCase().split(',').filter(Boolean)) {
+    const range = /^([A-Z]+)(\d+)-([A-Z]*)(\d+)$/.exec(word);
+    let found;
+    if (word === 'ALL') found = sorted;
+    else if (range) {
+      const from = at(range[1] + range[2]), to = at((range[3] || range[1]) + range[4]);
+      if (to < from) throw new Error(`${word} is backwards`);
+      found = sorted.slice(from, to + 1);
+    } else if (/^[A-Z]+$/.test(word)) {
+      found = sorted.filter(s => split(s.name).squad === word);
+      if (!found.length) throw new Error(`no squad called ${word}`);
+    } else found = [sorted[at(word)]];
+    found.forEach(s => chosen.add(s));
+  }
+  if (!chosen.size) throw new Error('say which skeletons, like: A1 or A1-A5');
+  return sortArmy([...chosen]);
+}
+
+// Temporary HP goes first.
+export function hurt(s, amount) {
+  const soaked = Math.min(s.temp, amount);
+  return { ...s, temp: s.temp - soaked, removed: Math.min(s.max, s.removed + amount - soaked) };
+}
+export const heal = (s, amount) => ({ ...s, removed: Math.max(0, s.removed - amount) });
+
+export function grid(army) {
+  const sorted = sortArmy(army);
+  const width = Math.max(...sorted.map(s => split(s.name).num));
+  const cell = x => String(x).padStart(4);
+  const lines = ['     ' + Array.from({ length: width }, (_, i) => cell(i + 1)).join('')];
+  for (const squad of new Set(sorted.map(s => split(s.name).squad))) {
+    const row = Array(width).fill('');
+    for (const s of sorted) if (split(s.name).squad === squad) row[split(s.name).num - 1] = hp(s) || 'x';
+    lines.push((squad.padStart(5) + row.map(cell).join('')).trimEnd());
+  }
+  return lines.join('\n');
+}

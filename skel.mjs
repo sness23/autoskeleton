@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Tracks "Skeleton Archers - Volley" rolls from an open D&D Beyond character sheet.
+// Tracks "Skeleton Archers - Volley" rolls and skeleton HP from an open D&D Beyond character sheet.
 // Needs Chrome running with --remote-debugging-port=9222. See README.md.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -7,6 +7,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { parseArgs } from 'node:util';
 import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
+import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid } from './army.mjs';
 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
@@ -14,7 +15,7 @@ const { values: opt } = parseArgs({ options: {
   port: { type: 'string', default: '9222' }, help: { type: 'boolean', short: 'h' },
 } });
 const HELP = `commands:
-  hit 62    roll 62 attacks (starts a new volley)
+  hit 62    roll 62 attacks (starts a new volley); plain hit rolls one for each living skeleton
   hita 62   the same, all with advantage
   hitd 62   the same, all with disadvantage
   dmg 13    13 is the lowest number that hits: roll damage for every hit
@@ -23,6 +24,10 @@ const HELP = `commands:
   new       start a new volley, e.g. when everything missed
   ac        forget the AC, for a new monster
   (Enter)   show the list again
+  hp        show every skeleton's HP (Extras named A1, A2, B1...)
+  hurt A1-A5 B2 14   take 14 HP off each (also: A for a whole squad, or all)
+  heal A3 12         give HP back; doesn't raise the dead
+  undo      reverse the last hurt or heal
   q         quit
 options: --ac N, --bonus N (to-hit, default ${SKELETON.hitBonus}), --piercing N (added to the d6, default ${SKELETON.dmgBonus}),
          --necrotic N (per hit, default ${SKELETON.necrotic}), --action NAME, --port N`;
@@ -55,7 +60,7 @@ async function connect(url) {
   });
   const evaluate = async expression => {
     const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'page error');
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description?.split('\n')[0] ?? 'page error');
     return r.result.value;
   };
   return { send, evaluate, close: () => ws.close() };
@@ -119,6 +124,51 @@ const clickWith = choice => `(async () => {
   await until(() => !menu());
   return true;
 })()`;
+
+// Skeletons are the sheet's Extras that are named like A1. Max HP overrides live in characterValues, type 43.
+const API = `const token = (await (await fetch('https://auth-service.dndbeyond.com/v1/cobalt-token', { method: 'POST', credentials: 'include' })).json()).token;
+  const characterId = Number(location.pathname.match(/characters\\/(\\d+)/)[1]);
+  const api = async (path, init = {}) => {
+    const r = await fetch('https://character-service.dndbeyond.com/character/v5/' + path, { ...init, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token } });
+    if (!r.ok) throw new Error('D&D Beyond said ' + r.status);
+    return r.json();
+  };`;
+
+async function loadArmy() {
+  const extras = await tab.evaluate(`(async () => { ${API}
+    const { data: d } = await api('character/' + characterId);
+    return d.creatures.map(c => ({ id: c.id, name: c.name, removed: c.removedHitPoints ?? 0, temp: c.temporaryHitPoints ?? 0,
+      max: d.characterValues.find(v => v.typeId === 43 && String(v.valueId) === String(c.id))?.value ?? c.definition.averageHitPoints }));
+  })()`);
+  const army = sortArmy(extras.filter(s => isLabel(s.name)));
+  if (!army.length) throw new Error('no skeletons yet: name your Extras A1, A2, B1...');
+  return army;
+}
+
+const saveHp = skeletons => tab.evaluate(`(async () => { ${API}
+  for (const s of ${JSON.stringify(skeletons)})
+    await api('creature/hp', { method: 'PUT', body: JSON.stringify({ characterId, id: s.id, removedHitPoints: s.removed, temporaryHitPoints: s.temp }) });
+})()`);
+
+const undoStack = []; // each entry is the skeletons as they were before a hurt or heal
+
+async function changeHp(words, change) {
+  const amount = int(words.at(-1));
+  if (amount < 1) throw new Error('the amount must be 1 or more');
+  // Always start from the saved HP, since it can also be edited on the sheet.
+  const before = pick(await loadArmy(), words.slice(0, -1)).filter(s => hp(s) > 0);
+  if (!before.length) throw new Error('those are already destroyed');
+  const after = before.map(s => change(s, amount));
+  undoStack.push(before);
+  await saveHp(after);
+  console.log('  ' + after.map((s, i) => `${s.name} ${hp(before[i])}>${hp(s) || 'DESTROYED'}`).join('   '));
+  await showArmy();
+}
+
+async function showArmy() {
+  const army = await loadArmy();
+  console.log(`\n${grid(army)}\n  ${alive(army).length} of ${army.length} standing`);
+}
 
 // --- Output -----------------------------------------------------------------
 function report(list = true) {
@@ -208,12 +258,13 @@ async function rollMany(which, n, choice) {
 
 const HIT = { hit: undefined, hita: 'advantage', hitd: 'disadvantage' };
 async function command(line) {
-  const [cmd, arg] = line.trim().split(/\s+/);
+  const [cmd, ...args] = line.trim().split(/\s+/);
+  const arg = args[0];
   if (!cmd) return report();
   if (/^\d+$/.test(cmd)) { rules.ac = int(cmd); return report(false); }
   if (cmd === 'ac') { rules.ac = arg ? int(arg) : null; return report(!arg); }
   if (cmd === 'new') { volley = newVolley(); return console.log('--- new volley ---'); }
-  if (cmd in HIT) { const n = int(arg); volley = newVolley(); console.log('--- new volley ---'); return rollMany(0, n, HIT[cmd]); }
+  if (cmd in HIT) { const n = arg ? int(arg) : alive(await loadArmy()).length; if (n < 1) throw new Error('no skeletons standing'); volley = newVolley(); console.log('--- new volley ---'); return rollMany(0, n, HIT[cmd]); }
   if (cmd === 'dmg') {
     if (arg) rules.ac = int(arg);
     if (rules.ac === null) throw new Error('add the lowest number that hits, like: dmg 13');
@@ -221,6 +272,14 @@ async function command(line) {
     const s = summarize(volley, rules);
     if (s.rolled >= s.needed) return report(false);
     return rollMany(1, s.needed - s.rolled);
+  }
+  if (cmd === 'hp') return showArmy();
+  if (cmd === 'hurt' || cmd === 'heal') return changeHp(args, cmd === 'hurt' ? hurt : heal);
+  if (cmd === 'undo') {
+    if (!undoStack.length) throw new Error('nothing to undo');
+    await saveHp(undoStack.at(-1));
+    console.log(`  restored ${undoStack.pop().map(s => `${s.name} ${hp(s)}`).join('   ')}`);
+    return showArmy();
   }
   if (cmd === 'q') { running = false; await polling; process.exit(0); }
   console.log(HELP);

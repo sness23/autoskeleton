@@ -23,6 +23,7 @@ Running needs Chrome on `--remote-debugging-port=9222` with the character sheet 
 ## Architecture
 
 - `volley.mjs`: pure game logic (hits, crits, damage split, the to-hit table). Tested by `volley.test.mjs`.
+- `army.mjs`: pure skeleton HP logic (target syntax like `A1-A5`, damage, the grid). Tested by `army.test.mjs`.
 - `skel.mjs`: everything else: Chrome DevTools Protocol connection, page scripts, output, command loop.
 
 Rolling and counting are decoupled. Commands only press buttons in the page; results come back through a separate 250 ms poll of D&D Beyond's message broker, which the page script subscribes to. So rolls the user makes by hand are counted exactly like ones the CLI makes, and `clickMany` waits for its results to show up in `volley`.
@@ -34,6 +35,8 @@ Things that aren't obvious from one file:
 - **The AC is usually unknown.** The table exists so the player can ask the DM "does a 22 hit?" and read down to the lowest number that hits; that number is the argument to `dmg`.
 - **Volley boundaries:** a to-hit roll after any damage roll starts a new volley, and so do the `hit` commands.
 - `necrotic` in `SKELETON` is the character's INT modifier, so it changes when the character does.
+
+- **Skeletons live on D&D Beyond, not locally.** They are the Extras whose names look like `A1`; there is no local state file. `hurt` and `heal` write to the real character (`undo` reverses them), through the page's login rather than by pressing buttons. The familiar is an unlabelled Extra and must stay untouched.
 
 ### D&D Beyond page behaviour
 

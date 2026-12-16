@@ -25,7 +25,7 @@ Chrome started with `--remote-debugging-port=9222` accepts commands from program
    - `Runtime.evaluate` runs JavaScript inside the page and returns the result.
    - `Page.bringToFront` shows the tab, since hidden tabs may not finish dice rolls.
 
-`skel.mjs` never handles your password, cookies or tokens. The page is already logged in, and it does the talking.
+`skel.mjs` never sees your password or cookies. The page is already logged in, and it does the talking.
 
 **Security:** while that port is open, any program on your computer can control that Chrome, including every site it's logged in to. Use a separate Chrome profile just for D&D, and close it when you're done.
 
@@ -86,13 +86,28 @@ If a sheet's broker has no `gameId`, it isn't linked to the campaign and its rol
 
 This part is ordinary arithmetic in `volley.mjs`, with no D&D Beyond involved. The sheet's bonuses are wrong for a skeleton, so the program recovers the die as `total - constant` and adds the skeleton's own bonuses. That's why the Game Log and the program show different totals.
 
+## 5. Skeleton HP
+
+`hp`, `hurt`, `heal` and `undo` don't press buttons. They run the same web requests the sheet makes, from inside the page:
+
+1. `POST https://auth-service.dndbeyond.com/v1/cobalt-token` uses the page's login to get a short-lived token. It stays in the page and is never returned to the program.
+2. `GET https://character-service.dndbeyond.com/character/v5/character/<id>` returns the Extras under `creatures`. Max HP is the `characterValues` entry with `typeId` 43 and the creature's id as `valueId`, or else the creature's `definition.averageHitPoints`.
+3. `PUT https://character-service.dndbeyond.com/character/v5/creature/hp` saves one skeleton:
+   ```json
+   {"characterId": 1, "id": 2, "removedHitPoints": 5, "temporaryHitPoints": 0}
+   ```
+
+HP is stored as the amount removed, not the amount left. Every change starts from a fresh read, because HP can also be edited on the sheet.
+
+After a save, D&D Beyond sends a `character-sheet/character-update/fulfilled` message through the broker, but the open sheet doesn't redraw. Reload it to see the new HP. Editing a skeleton by hand on a sheet that hasn't been reloaded would save over the newer number.
+
 ## What Claude does from the chat
 
-Claude Code uses the same debug port, through small throwaway scripts that aren't in this repo. It has done three things `skel.mjs` doesn't:
+Claude Code uses the same debug port, through small throwaway scripts that aren't in this repo. It has done things `skel.mjs` doesn't:
 
-- **Read the character.** It asks for a short-lived token with `POST https://auth-service.dndbeyond.com/v1/cobalt-token`, using the page's login, then reads `GET https://character-service.dndbeyond.com/character/v5/character/<id>`. That returns ability scores, feats, features, custom actions and Extras. The token is used inside the page and isn't printed or saved.
+- **Read the rest of the character**, with the same token and character request as above: ability scores, feats, features and custom actions.
 - **Taken screenshots** of the tab with `Page.captureScreenshot`.
-- **Edited Extras**, by working the sheet's own controls (below).
+- **Added and named Extras**, by working the sheet's own controls (below).
 
 ### Adding a named skeleton to Extras
 
@@ -101,7 +116,7 @@ Claude Code uses the same debug port, through small throwaway scripts that aren'
 3. Click the new row and open Customize.
 4. Fill in Max HP (23) and Name (A1) by focusing each field, sending the text with `Input.insertText`, then pressing Tab. The sheet saves when the field loses focus.
 
-Read the character data afterwards to confirm it saved. In that data, an Extra is an entry in `creatures` with its own `id`, `name` and `removedHitPoints`. `groupId` 6 is Summoned and 2 is Familiar. The max HP override is stored separately, in `characterValues` with `typeId` 43 and the creature's id as `valueId`.
+Read the character data afterwards to confirm it saved. In that data, an Extra is an entry in `creatures` with its own `id`, `name` and `removedHitPoints`. `groupId` 6 is Summoned and 2 is Familiar.
 
 ## What breaks first
 

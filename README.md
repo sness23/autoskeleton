@@ -14,6 +14,23 @@ node skel.mjs
 
 `dmg` alone reuses the last number. `13` alone just counts the hits. `new` starts a new volley, `ac` forgets the number, Enter shows the list again, `q` quits. Up and down arrows recall earlier commands (kept in `~/.skel_history`). Ctrl-C stops a volley partway.
 
+### Skeleton HP
+
+Skeletons are the Extras on your sheet that are named A1, A2, B1 and so on. Other Extras are ignored.
+
+```
+hp                    show everyone
+hurt A1-A5 B2 14      take 14 off each
+hurt A 28             the whole A squad (or: all)
+heal A3 12            give HP back; doesn't raise the dead
+undo                  reverse the last hurt or heal
+hit                   with no number: one attack per skeleton still standing
+```
+
+HP is saved to your D&D Beyond character. An open sheet shows the old numbers until you reload it. `undo` is forgotten when you quit.
+
+### Good to know
+
 - The sheet's custom action rolls +1 to hit and 1d6+6. The program keeps only the dice and applies a skeleton's +5 to hit, 1d6+3 piercing and 5 necrotic. Change these with `--bonus`, `--piercing` and `--necrotic`.
 - **`hit` and `dmg` post to the campaign's Game Log**, which shows the sheet's numbers.
 - Run the tests with `node --test`.
