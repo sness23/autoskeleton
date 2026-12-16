@@ -103,6 +103,8 @@ After a save, D&D Beyond sends a `character-sheet/character-update/fulfilled` me
 
 **Repeated messages:** the page sometimes announces each roll twice, with different message ids but the same `data.rollId` and the same result. `take()` counts each `rollId` once.
 
+**Saving throws (`save`):** the sheet's dice tray (`.dice-rolling-panel`) throws many dice as one roll. `THROW` presses its `d20` button once per die, checks `data-quantity`, and presses `diceRollButton`. The result is one message with `action: 'custom'` and every die in `rolls[0].result.values`, which go to the skeletons in label order. Up to 48 dice were tested, so bigger saves use several throws. The tray remembers its "Rolling to" setting (everyone, or the DM only), and the program leaves it as it is.
+
 ## 6. Maps tokens
 
 `map` and `form` work in the `dndbeyond.com/games/<campaign id>` tab, looked for on port 9223 and then 9222, which only shows a map while the DM is hosting.

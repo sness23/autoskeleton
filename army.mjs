@@ -58,6 +58,22 @@ export function grid(army) {
   return lines.join('\n');
 }
 
+// A skeleton's saving throw bonuses (2024 Monster Manual). It is proficient in none.
+export const SAVES = { str: 0, dex: 3, con: 2, int: -2, wis: -1, cha: -3 };
+
+// Hands out d20s in order: one each, or two each with adv or dis, keeping the better or worse.
+export function rollSaves(skeletons, dice, bonus, mode) {
+  const each = mode ? 2 : 1;
+  if (dice.length !== skeletons.length * each) throw new Error(`expected ${skeletons.length * each} dice, got ${dice.length}`);
+  return skeletons.map((s, i) => {
+    const mine = dice.slice(i * each, (i + 1) * each);
+    const die = mode === 'dis' ? Math.min(...mine) : Math.max(...mine);
+    return { name: s.name, die, total: die + bonus };
+  });
+}
+// Meeting the DC passes. Unlike attacks, a 1 or 20 isn't special.
+export const splitSaves = (rolls, dc) => ({ passed: rolls.filter(r => r.total >= dc), failed: rolls.filter(r => r.total < dc) });
+
 // Map positions for n tokens in rows, filling right then down from the first one. Up is +y.
 export const formation = (first, n, perRow, square) => Array.from({ length: n }, (_, i) => ({
   x: first.x + (i % perRow) * square,

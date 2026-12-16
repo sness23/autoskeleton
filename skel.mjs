@@ -7,7 +7,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { parseArgs } from 'node:util';
 import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
-import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation } from './army.mjs';
+import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, SAVES, rollSaves, splitSaves } from './army.mjs';
 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
@@ -28,6 +28,10 @@ const HELP = `commands:
   hurt A1-A5 B2 14   take 14 HP off each (also: A for a whole squad, or all)
   heal A3 12         give HP back; doesn't raise the dead
   undo      reverse the last hurt or heal
+  save dex 15 A1-A8  roll a saving throw for each; 15 is the DC (str dex con int wis cha)
+            add adv or dis at the end for advantage or disadvantage
+  save dex A1-A8     the same when you don't know the DC; then: dc 15
+  hurt failed 28     after a save: hurt only those who failed (or: hurt passed 14)
   map A     put squad A on the Maps VTT (same targets as hurt); skips any already there
   form all 5         line them up in rows of 5 on the map, starting from the first one
   q         quit
@@ -161,7 +165,7 @@ async function changeHp(words, change) {
   const amount = int(words.at(-1));
   if (amount < 1) throw new Error('the amount must be 1 or more');
   // Always start from the saved HP, since it can also be edited on the sheet.
-  const before = pick(await loadArmy(), words.slice(0, -1)).filter(s => hp(s) > 0);
+  const before = pick(await loadArmy(), expand(words.slice(0, -1))).filter(s => hp(s) > 0);
   if (!before.length) throw new Error('those are already destroyed');
   const after = before.map(s => change(s, amount));
   undoStack.push(before);
@@ -173,6 +177,76 @@ async function changeHp(words, change) {
 async function showArmy() {
   const army = await loadArmy();
   console.log(`\n${grid(army)}\n  ${alive(army).length} of ${army.length} standing`);
+}
+
+// --- Saving throws --------------------------------------------------------------
+let lastSave = null;   // { rolls, passed, failed }; passed and failed are missing until the DC is known
+let thrown = null;     // { n, dice } while waiting for the dice tray
+
+// Loads n d20s in the sheet's dice tray and throws them once. Uses the tray's own "rolling to" setting.
+const THROW = n => `(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const el = id => document.querySelector('[data-testid="' + id + '"]');
+  if (!el('d20')) document.querySelector('.dice-rolling-panel > button')?.click();
+  for (let i = 0; i < 30 && !el('d20'); i++) await wait(100);
+  if (!el('d20')) return 'cannot open the dice tray on the sheet';
+  if (!el('diceClearButton').disabled) { el('diceClearButton').click(); await wait(300); }
+  for (let i = 0; i < ${n}; i++) { el('d20').click(); await wait(15); }
+  await wait(300);
+  if (el('d20').dataset.quantity !== '${n}') { el('diceClearButton').click(); return 'the dice tray did not take ${n} dice'; }
+  el('diceRollButton').click();
+})()`;
+const MOST_DICE = 48; // in one throw; tested up to this
+
+async function throwD20s(count) {
+  const dice = [];
+  await tab.send('Page.bringToFront');
+  while (dice.length < count) {
+    thrown = { n: Math.min(MOST_DICE, count - dice.length), dice: null };
+    const problem = await tab.evaluate(THROW(thrown.n));
+    if (problem) { thrown = null; throw new Error(problem); }
+    for (let i = 0; i < 120 && !thrown.dice; i++) await sleep(250);
+    const got = thrown.dice;
+    thrown = null;
+    if (!got) throw new Error('threw the dice but no result came back');
+    dice.push(...got);
+  }
+  return dice;
+}
+
+function showSave() {
+  const list = rolls => rolls.map(r => `${r.name} ${r.total}`).join('   ') || 'nobody';
+  if (!lastSave.failed) return console.log(`  ${list([...lastSave.rolls].sort((a, b) => b.total - a.total))}\n\n  Type dc and the number to beat, like: dc 15`);
+  const { passed, failed } = lastSave;
+  console.log(`  PASSED ${passed.length}:  ${list(passed)}\n  FAILED ${failed.length}:  ${list(failed)}`);
+  if (failed.length) console.log('\n  To hurt only those who failed: hurt failed 28');
+}
+
+async function rollSave(words) {
+  const ability = (words[0] ?? '').toLowerCase().slice(0, 3);
+  if (!(ability in SAVES)) throw new Error('which save? like: save dex 15 A1-A8');
+  words = words.slice(1);
+  let dc = null, mode;
+  if (/^\d+$/.test(words[0])) dc = int(words.shift());
+  if (/^(adv|dis)$/i.test(words.at(-1))) mode = words.pop().toLowerCase();
+  const who = pick(await loadArmy(), words).filter(s => hp(s) > 0);
+  if (!who.length) throw new Error('those are already destroyed');
+  const bonus = SAVES[ability];
+  console.log(`  ${ability.toUpperCase()} save ${bonus < 0 ? bonus : '+' + bonus}${dc === null ? '' : `, DC ${dc}`}${mode ? `, ${mode === 'adv' ? 'advantage' : 'disadvantage'}` : ''}: throwing for ${who.length}...`);
+  const rolls = rollSaves(who, await throwD20s(who.length * (mode ? 2 : 1)), bonus, mode);
+  lastSave = { rolls, ...(dc === null ? {} : splitSaves(rolls, dc)) };
+  showSave();
+}
+
+// "failed" and "passed" stand for the skeletons in the last save.
+function expand(words) {
+  return words.flatMap(w => {
+    const key = w.toLowerCase();
+    if (key !== 'failed' && key !== 'passed') return [w];
+    if (!lastSave?.[key]) throw new Error(lastSave ? 'set the DC first, like: dc 15' : 'roll a save first, like: save dex 15 A1-A8');
+    if (!lastSave[key].length) throw new Error(`nobody ${key}`);
+    return lastSave[key].map(r => r.name);
+  });
 }
 
 // --- Maps VTT -----------------------------------------------------------------
@@ -382,6 +456,14 @@ function take(messages) {
   for (const m of messages.sort((a, b) => a.dateTime - b.dateTime)) {
     // The page can announce one roll twice, with different message ids but the same rollId.
     const id = m.data?.rollId ?? m.id;
+    if (thrown && !thrown.dice && m.data?.action === 'custom' && !seen.has(id)) {
+      const roll = m.data.rolls[0], set = roll.diceNotation.set;
+      if (set.length === 1 && set[0].dieType === 'd20' && roll.result.values.length === thrown.n) {
+        seen.add(id);
+        thrown.dice = roll.result.values;
+        continue;
+      }
+    }
     if (m.data?.action !== opt.action || Number(m.dateTime) < started || seen.has(id)) continue;
     seen.add(id);
     for (const r of m.data.rolls) {
@@ -462,6 +544,12 @@ async function command(line) {
     const s = summarize(volley, rules);
     if (s.rolled >= s.needed) return report(false);
     return rollMany(1, s.needed - s.rolled);
+  }
+  if (cmd === 'save') return rollSave(args);
+  if (cmd === 'dc') {
+    if (!lastSave) throw new Error('roll a save first, like: save dex 15 A1-A8');
+    Object.assign(lastSave, splitSaves(lastSave.rolls, int(arg)));
+    return showSave();
   }
   if (cmd === 'hp') return showArmy();
   if (cmd === 'map') return placeOnMap(args);

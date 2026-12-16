@@ -29,6 +29,20 @@ hit                   with no number: one attack per skeleton still standing
 
 HP is saved to your D&D Beyond character. An open sheet shows the old numbers until you reload it. `undo` is forgotten when you quit.
 
+### Saving throws
+
+When the DM asks for a save, say which one, the DC, and who:
+
+```
+save dex 15 A1-A8      one d20 each from the sheet's dice tray, plus the skeleton's bonus
+hurt failed 28         full damage to those who failed
+hurt passed 14         half to those who passed, if the spell says so
+```
+
+Add `adv` or `dis` at the end for advantage or disadvantage. If the DM doesn't give the DC, leave it out (`save dex A1-A8`), read out the totals, then type `dc 15`. Destroyed skeletons don't roll. `failed` and `passed` mean the last save, until you roll another or quit.
+
+Bonuses: STR +0, DEX +3, CON +2, INT -2, WIS -1, CHA -3. In the Game Log it shows as one big d20 roll, and who sees it depends on the dice tray's "Rolling to" setting.
+
 ### Maps VTT
 
 `map A` (or `map all`, `map B1-B5`) puts skeletons on the campaign map as named tokens. It skips destroyed ones and any already there. Your DM has to be hosting a session. Keep the map open in a second Chrome on `--remote-debugging-port=9223` (with its own `--user-data-dir`), so the sheet stays in view in the first one. If there's no map there, the program looks in the sheet's browser. Everyone in the session sees the tokens. New ones line up in a row from the middle of the map.

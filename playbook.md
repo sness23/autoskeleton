@@ -33,9 +33,10 @@ echo 'dmg 13' > /path/in/scratchpad/in   # wait for TOTAL
 echo q > /path/in/scratchpad/in
 ```
 
-- **Rolls are real and shared.** Roll only when the user asks for that roll. Never roll to test.
+- **Rolls are real and shared.** Roll only when the user asks for that roll. To test a dice change, the user is fine with test rolls: set the dice tray to "Rolling to DM" first, tell them, and set it back to everyone after.
 - Report hits, crits, piercing, necrotic and the total. Piercing and necrotic separately, because monsters resist them separately.
 - Check the attack count equals the number standing. It once showed 89 for 62, because the page announces each roll twice.
+- Saving throws: `save dex 15 A1-A8`, then `hurt failed 28` and `hurt passed 14` **in the same run**, because the program forgets who failed when it closes. If the damage isn't known yet, keep the process open as above.
 - Enemy damage: `hurt A1-A5 14`. Mistakes: `undo`.
 - With Faerie Fire or other advantage, `hita`.
 

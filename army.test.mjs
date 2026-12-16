@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pick, hurt, heal, hp, alive, grid, isLabel, formation } from './army.mjs';
+import { pick, hurt, heal, hp, alive, grid, isLabel, formation, rollSaves, splitSaves } from './army.mjs';
 
 const sk = (name, removed = 0, temp = 0) => ({ id: name, name, max: 23, removed, temp });
 const army = ['B2', 'A10', 'A1', 'A2', 'A3', 'B1'].map(n => sk(n));
@@ -36,4 +36,16 @@ test('only labelled Extras count, not the familiar', () => {
 });
 test('formation fills rows to the right and down from the first skeleton', () => {
   assert.deepEqual(formation({ x: 1, y: 1 }, 5, 2, 0.5), [{ x: 1, y: 1 }, { x: 1.5, y: 1 }, { x: 1, y: 0.5 }, { x: 1.5, y: 0.5 }, { x: 1, y: 0 }]);
+});
+test('saves: one die each in order, and meeting the DC passes', () => {
+  const rolls = rollSaves([{ name: 'A1' }, { name: 'A2' }, { name: 'A3' }], [12, 11, 20], 3);
+  assert.deepEqual(rolls.map(r => r.total), [15, 14, 23]);
+  const { passed, failed } = splitSaves(rolls, 15);
+  assert.deepEqual([passed.map(r => r.name), failed.map(r => r.name)], [['A1', 'A3'], ['A2']]);
+});
+test('saves: advantage and disadvantage use two dice each', () => {
+  const two = [{ name: 'A1' }, { name: 'A2' }], dice = [3, 17, 9, 8];
+  assert.deepEqual(rollSaves(two, dice, -1, 'adv').map(r => r.total), [16, 8]);
+  assert.deepEqual(rollSaves(two, dice, -1, 'dis').map(r => r.total), [2, 7]);
+  assert.throws(() => rollSaves(two, [1, 2, 3], 0, 'adv'), /expected 4 dice/);
 });
