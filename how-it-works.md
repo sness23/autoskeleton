@@ -101,6 +101,15 @@ HP is stored as the amount removed, not the amount left. Every change starts fro
 
 After a save, D&D Beyond sends a `character-sheet/character-update/fulfilled` message through the broker, but the open sheet doesn't redraw. Reload it to see the new HP. Editing a skeleton by hand on a sheet that hasn't been reloaded would save over the newer number.
 
+## 6. Maps tokens
+
+`map` works in the `dndbeyond.com/games/<campaign id>` tab, which only shows a map while the DM is hosting.
+
+- **Placing:** it opens the Token Browser's Companions tab (`data-testid="token-browser-companions-tab"`), finds the row with the skeleton's name and the character's name, and presses its `token-browser-item-add-button`. The site picks the square.
+- **Avoiding duplicates:** the map is a canvas, so there are no token elements to look at. The program reads the tokens from the page's React state instead, where a skeleton's token has `type: 'COMPANION'`, the Extra's id as `entityId`, and an `ownerCharacterId`. It checks again after each press, and stops if the token didn't appear.
+
+**That state includes tokens the DM has hidden from players.** The page script returns only the character's own companions. Never print or save the rest: it spoils the game.
+
 ## What Claude does from the chat
 
 Claude Code uses the same debug port, through small throwaway scripts that aren't in this repo. It has done things `skel.mjs` doesn't:

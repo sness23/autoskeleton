@@ -28,6 +28,7 @@ const HELP = `commands:
   hurt A1-A5 B2 14   take 14 HP off each (also: A for a whole squad, or all)
   heal A3 12         give HP back; doesn't raise the dead
   undo      reverse the last hurt or heal
+  map A     put squad A on the Maps VTT (same targets as hurt); skips any already there
   q         quit
 options: --ac N, --bonus N (to-hit, default ${SKELETON.hitBonus}), --piercing N (added to the d6, default ${SKELETON.dmgBonus}),
          --necrotic N (per hit, default ${SKELETON.necrotic}), --action NAME, --port N`;
@@ -137,7 +138,7 @@ const API = `const token = (await (await fetch('https://auth-service.dndbeyond.c
 async function loadArmy() {
   const extras = await tab.evaluate(`(async () => { ${API}
     const { data: d } = await api('character/' + characterId);
-    return d.creatures.map(c => ({ id: c.id, name: c.name, removed: c.removedHitPoints ?? 0, temp: c.temporaryHitPoints ?? 0,
+    return d.creatures.map(c => ({ id: c.id, name: c.name, owner: d.name, ownerId: characterId, removed: c.removedHitPoints ?? 0, temp: c.temporaryHitPoints ?? 0,
       max: d.characterValues.find(v => v.typeId === 43 && String(v.valueId) === String(c.id))?.value ?? c.definition.averageHitPoints }));
   })()`);
   const army = sortArmy(extras.filter(s => isLabel(s.name)));
@@ -168,6 +169,79 @@ async function changeHp(words, change) {
 async function showArmy() {
   const army = await loadArmy();
   console.log(`\n${grid(army)}\n  ${alive(army).length} of ${army.length} standing`);
+}
+
+// --- Maps VTT -----------------------------------------------------------------
+async function findMap() {
+  const gameId = await tab.evaluate(`${BROKER}.gameId`);
+  const tabs = await (await fetch(`http://localhost:${opt.port}/json/list`)).json();
+  const t = tabs.find(t => t.type === 'page' && t.url.includes(`dndbeyond.com/games/${gameId}`));
+  if (!t) throw new Error(`open the map first: https://www.dndbeyond.com/games/${gameId}`);
+  return connect(t.webSocketDebuggerUrl);
+}
+
+// The map is drawn on a canvas, so the tokens are read from React's state. That state also holds
+// everything the DM has hidden: return only this character's own companions, never anything else.
+const placedIds = ownerId => `(() => {
+  const root = document.querySelector('[data-testid=select-tool]');
+  let f = root?.[Object.keys(root).find(k => k.startsWith('__reactFiber'))];
+  if (!f) throw new Error('no map showing; is your DM hosting a session?');
+  while (f.return) f = f.return;
+  const ids = new Set(), seen = new Set(), stack = [f.stateNode?.current ?? f];
+  const look = (v, depth) => {
+    if (!v || typeof v !== 'object' || v instanceof Node || v.stateNode || v.containerInfo || seen.has(v) || depth > 5) return;
+    seen.add(v);
+    if ('entityId' in v && 'position' in v) { if (v.type === 'COMPANION' && Number(v.ownerCharacterId) === ${ownerId}) ids.add(String(v.entityId)); return; }
+    for (const k of Object.keys(v).slice(0, 1000)) try { look(v[k], depth + 1); } catch {}
+  };
+  while (stack.length) {
+    const x = stack.pop();
+    for (let h = x.memoizedState; h && typeof h === 'object' && 'next' in h; h = h.next) look(h.memoizedState, 0);
+    look(x.memoizedProps, 1);
+    if (x.sibling) stack.push(x.sibling);
+    if (x.child) stack.push(x.child);
+  }
+  return [...ids];
+})()`;
+
+// Presses + beside one skeleton in the Token Browser's Companions list. Names there end in * once customized.
+const addToken = (name, owner) => `(async () => {
+  const until = async f => { for (let i = 0; i < 60; i++) { const x = f(); if (x) return x; await new Promise(r => setTimeout(r, 100)); } };
+  const el = id => document.querySelector('[data-testid="' + id + '"]');
+  if (!el('token-browser-companions-tab')) el('token-browser-button')?.click();
+  const list = await until(() => el('token-browser-companions-tab'));
+  if (!list) throw new Error('cannot open the Token Browser; is your DM hosting a session?');
+  if (!list.className.includes('active')) list.click();
+  const plus = '[data-testid="token-browser-item-add-button"]';
+  const find = () => [...document.querySelectorAll(plus)].filter(b => {
+    let row = b;
+    while (row.parentElement?.querySelectorAll(plus).length === 1) row = row.parentElement;
+    const lines = row.innerText.split('\\n').map(x => x.trim().replace(/\\*$/, ''));
+    return lines.includes(${JSON.stringify(name)}) && lines.includes(${JSON.stringify(owner)});
+  });
+  await until(() => find().length);
+  if (find().length !== 1) throw new Error('found ' + find().length + ' entries for ${name} in Companions; try reloading the map');
+  find()[0].click();
+})()`;
+
+async function placeOnMap(words) {
+  const chosen = pick(await loadArmy(), words).filter(s => hp(s) > 0);
+  const map = await findMap();
+  try {
+    const placed = async () => new Set(await map.evaluate(placedIds(chosen[0]?.ownerId ?? 0)));
+    const already = await placed();
+    const todo = chosen.filter(s => !already.has(String(s.id)));
+    if (!todo.length) return console.log('  nothing to add: they are already on the map or destroyed');
+    await map.send('Page.bringToFront');
+    for (const s of todo) {
+      await map.evaluate(addToken(s.name, s.owner));
+      let ok = false;
+      for (let i = 0; i < 20 && !ok; i++) { await sleep(250); ok = (await placed()).has(String(s.id)); }
+      if (!ok) throw new Error(`pressed + for ${s.name} but it did not appear, so stopping`);
+      console.log(`  placed ${s.name}`);
+    }
+    console.log(`  ${todo.length} added, ${chosen.length - todo.length} already there`);
+  } finally { map.close(); }
 }
 
 // --- Output -----------------------------------------------------------------
@@ -274,6 +348,7 @@ async function command(line) {
     return rollMany(1, s.needed - s.rolled);
   }
   if (cmd === 'hp') return showArmy();
+  if (cmd === 'map') return placeOnMap(args);
   if (cmd === 'hurt' || cmd === 'heal') return changeHp(args, cmd === 'hurt' ? hurt : heal);
   if (cmd === 'undo') {
     if (!undoStack.length) throw new Error('nothing to undo');

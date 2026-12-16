@@ -29,6 +29,10 @@ hit                   with no number: one attack per skeleton still standing
 
 HP is saved to your D&D Beyond character. An open sheet shows the old numbers until you reload it. `undo` is forgotten when you quit.
 
+### Maps VTT
+
+`map A` (or `map all`, `map B1-B5`) puts skeletons on the campaign map as named tokens. It skips destroyed ones and any already there. Your DM has to be hosting a session, and the map has to be open in the same Chrome. Everyone in the session sees the tokens. New ones line up in a row from the middle of the map, so you'll need to drag them into place. Players don't see HP on their own tokens; use `hp`.
+
 ### Good to know
 
 - The sheet's custom action rolls +1 to hit and 1d6+6. The program keeps only the dice and applies a skeleton's +5 to hit, 1d6+3 piercing and 5 necrotic. Change these with `--bonus`, `--piercing` and `--necrotic`.
