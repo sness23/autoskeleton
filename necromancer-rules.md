@@ -23,16 +23,46 @@ Spell text checked in the character data. Each cast either creates **1** undead 
 | Free Thralls cast | 4th | 3 | 6 |
 
 ## Horde size at level 10
-Every cast in a day: 3 x 3rd, 3 x 4th, 2 x 5th, the free cast, and one 5th-level slot back from Arcane Recovery.
 
-- **Create: 48 per day** (9 + 15 + 14 + 3 + 7)
-- **Keep: up to 78** (18 + 24 + 20 + 6 + 10)
+| | Skeletons |
+|---|---|
+| Create in one day | **48** |
+| Keep control of per day | **78** |
+| Most at once, starting from none | **96** |
+| Most at once, with an army already built up | **126** |
 
-### "Rest casting"
-Control lasts 24 hours and a long rest refills everything, so cast on both sides of it:
-- **From nothing:** create 48 in the evening, long rest, create 48 in the morning: **96** until evening.
-- **With a horde already built up:** reassert 78 in the evening, long rest, create 48 in the morning: **126** until evening. Then you can keep 78 of them.
+Each long rest gives 10 casts of Animate Dead. Each cast either creates or keeps:
 
+| Casts | Effective level | Create | Keep |
+|-------|-----------------|--------|------|
+| 2 x 5th-level slot | 6th | 7 x 2 = 14 | 10 x 2 = 20 |
+| 3 x 4th-level slot | 5th | 5 x 3 = 15 | 8 x 3 = 24 |
+| 3 x 3rd-level slot | 4th | 3 x 3 = 9 | 6 x 3 = 18 |
+| Free Thralls cast | 4th | 3 | 6 |
+| Arcane Recovery (one 5th-level slot) | 6th | 7 | 10 |
+| **Total** | | **48** | **78** |
+
+Arcane Recovery needs a short rest and works once per long rest, so more short rests don't add casts.
+
+### Casting on both sides of a long rest
+Control lasts 24 hours and a long rest refills everything:
+- **62:** create 48 in the evening, long rest, then both 5th-level slots in the morning (48 + 14). Everything else is left for the day.
+- **96, from none:** create 48, long rest, create 48.
+- **126, with an army:** keep 78, long rest, create 48. It lasts until the 78 reach 24 hours; after that, 78 can be kept each day.
+
+### Why the drow's 4-hour trance doesn't raise the maximum
+After a long rest you must wait 16 hours before starting another, so a third round always comes just too late:
+
+| Hour | |
+|------|---|
+| 0 | Finish round 1, start trance |
+| 4 | Round 2 |
+| 20 | Earliest next trance |
+| 24 | Slots are back, but control of round 1 has just run out |
+
+If the DM ignored the 16-hour wait, 5 rounds would fit in 24 hours: 240 skeletons.
+
+### The catches
 When control lapses, the spell says a skeleton stops obeying you. What it does next is up to the DM.
 All of this spends every 3rd-level-and-up slot. You need a pile of bones per skeleton.
 You command them with one Bonus Action: only those within 60 ft, and the same command for any you command together.

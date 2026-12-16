@@ -116,11 +116,12 @@ After a save, D&D Beyond sends a `character-sheet/character-update/fulfilled` me
 
 ## What Claude does from the chat
 
-Claude Code uses the same debug port, through small throwaway scripts that aren't in this repo. It has done things `skel.mjs` doesn't:
+Claude Code uses the same debug port, mostly through `helper.py` (Python, needs the `websocket-client` package). `playbook.md` says how and when. It does things `skel.mjs` doesn't:
 
 - **Read the rest of the character**, with the same token and character request as above: ability scores, feats, features and custom actions.
 - **Taken screenshots** of the tab with `Page.captureScreenshot`.
-- **Added and named Extras**, by working the sheet's own controls (below).
+- **Added, named and deleted Extras**, by working the sheet's own controls (below).
+- **Removed map tokens**, by clicking each one, checking its name and pressing Delete.
 
 ### Adding a named skeleton to Extras
 

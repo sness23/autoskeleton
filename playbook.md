@@ -1,0 +1,77 @@
+# Playbook: how Claude runs the skeleton army
+
+For future Claude sessions. The user plays Askeletor (Wizard 10, Necromancer) in the Stormsworn campaign. They often run `skel.mjs` themselves, and sometimes like Claude to run it for them, so both must keep working. They love watching the real dice roll in the browser.
+
+Read `CLAUDE.md` first, then this. `how-it-works.md` has the technical details and `necromancer-rules.md` has the horde math.
+
+## Before anything
+
+```
+python3 helper.py status        # are the sheet and map tabs answering?
+printf 'hp\nq\n' | node skel.mjs    # who is standing
+```
+
+- The map only loads while someone hosts the session (the user may do it from another browser). A "Disconnection" page means nobody is.
+- Ask the user to leave the mouse and browser zoom alone while a map job runs.
+
+## Running a fight for the user
+
+`skel.mjs` forgets the attack when it closes, so the attack and its damage must happen in **one run**. If the AC is known:
+
+```
+printf 'hit\ndmg 13\nq\n' | node skel.mjs
+```
+
+If it isn't, the user needs the table first to ask the DM "does a 15 hit?". Keep one process open between the two commands:
+
+```
+mkfifo /path/in/scratchpad/in
+(tail -f /path/in/scratchpad/in | node skel.mjs > /path/in/scratchpad/out 2>&1) &
+echo hit > /path/in/scratchpad/in        # wait for "Type dmg", show the table, ask for the number
+echo 'dmg 13' > /path/in/scratchpad/in   # wait for TOTAL
+echo q > /path/in/scratchpad/in
+```
+
+- **Rolls are real and shared.** Roll only when the user asks for that roll. Never roll to test.
+- Report hits, crits, piercing, necrotic and the total. Piercing and necrotic separately, because monsters resist them separately.
+- Check the attack count equals the number standing. It once showed 89 for 62, because the page announces each roll twice.
+- Enemy damage: `hurt A1-A5 14`. Mistakes: `undo`.
+- With Faerie Fire or other advantage, `hita`.
+
+## Changing the army
+
+| Job | Command |
+|---|---|
+| Add skeletons | `python3 helper.py add E9 E10` |
+| Put them on the map | `map E9-E10` in `skel.mjs` |
+| Line everyone up | `form all 6` in `skel.mjs` |
+| Take tokens off the map | `python3 helper.py unmap E9 E10` |
+| Delete from the sheet | `python3 helper.py remove E9 E10` (after `unmap`) |
+| See prepared spells | `python3 helper.py spells` |
+| Look at a tab | `python3 helper.py shot sheet FILE` or `shot map FILE` |
+
+- `helper.py` takes labels one by one, not ranges. Add in groups of ten and check `hp` after each.
+- Max HP is 23 (13 + INT modifier + half the wizard level). When the character levels up, use `--hp` and update `necromancer-rules.md`.
+- **`remove` can't be undone.** Get the user's clear yes for the exact labels, and do one first. Adding them again gives fresh skeletons at full HP.
+- After `map`, run `form`: new tokens land in a row from the middle of the view.
+
+On 2026-12-15 the army was 48, A1 to E8 (one day's casting), in rows of 6. Check `hp` for the truth.
+
+## Rules that matter
+
+- **Never reveal what the DM has hidden.** The map page's data includes hidden tokens. Use the filtered readers (`readMap` in `skel.mjs`, which `helper.py` reuses) and never print the rest.
+- **Leave the familiar alone.** It is the Extra called "Skeleton", with no label.
+- Other players have Extras and tokens too. Every move or delete checks the name first; keep those checks.
+- When a check stops the program, find out why. Don't loosen the check.
+
+## Things that went wrong, and why
+
+| What happened | Cause |
+|---|---|
+| Program hung with no output | The sheet tab had crashed in the background. Bringing it to the front reloads it |
+| No Actions or Extras tab | Browser zoomed in. Chrome shares one zoom between the sheet and the map, and a zoomed-in sheet becomes a tablet layout. `helper.py` handles it; for `hit` and `dmg`, the user must zoom out |
+| `form` clicked the wrong place | The map had been panned. Fixed: it now measures where the map is |
+| Two new tokens on one square | The site does that sometimes. `form` separates them |
+| A map job took a minute per step | Reading every item the canvas draws. Read only the first |
+| Click missed a token | The zoom or view changed during the job. Run it again |
+| Select tool turned itself off | Its button is a toggle |

@@ -20,6 +20,8 @@ Running needs Chrome on `--remote-debugging-port=9222` with the character sheet 
 
 **`hit`, `hita`, `hitd` and `dmg` post to the shared campaign Game Log, which other players can see, and can't be undone.** To test without posting, use commands that don't roll (`13`, `ac`, `new`, Enter), or push fake messages into the running program's page queue, `window.__skel<pid>`. `DRAIN` and `take()` show the fields a message needs.
 
+**When the user asks you to run the program, play a turn, or change the army, read `playbook.md` first.** `helper.py` adds and deletes skeletons on the live sheet and removes map tokens (`python3 helper.py` lists its commands). `remove` can't be undone.
+
 ## Architecture
 
 - `volley.mjs`: pure game logic (hits, crits, damage split, the to-hit table). Tested by `volley.test.mjs`.
@@ -51,4 +53,4 @@ There is no public API; all of this was found by probing the live page and can b
 
 ## Docs
 
-`README.md` starts with the usage guide; keep it in sync with `HELP` in `skel.mjs`. The rest of it, plus `design-options.md` and `existing-tools.md`, is research from before the CLI was written: the Chrome extension they recommend was not built. `how-it-works.md` is the current technical reference for the page scripting, message format and Extras; update it when those change. `ddb-internals.md` is the earlier research behind it. `necromancer-rules.md` has the character's features, horde-size math and skeleton stats.
+`playbook.md` is how Claude runs things for the user, and what has gone wrong before; add to it when you learn something. `README.md` starts with the usage guide; keep it in sync with `HELP` in `skel.mjs`. The rest of it, plus `design-options.md` and `existing-tools.md`, is research from before the CLI was written: the Chrome extension they recommend was not built. `how-it-works.md` is the current technical reference for the page scripting, message format and Extras; update it when those change. `ddb-internals.md` is the earlier research behind it. `necromancer-rules.md` has the character's features, horde-size math and skeleton stats.

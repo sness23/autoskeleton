@@ -39,6 +39,8 @@ HP is saved to your D&D Beyond character. An open sheet shows the old numbers un
 
 ### Good to know
 
+- Keep the browser zoomed out enough to see the sheet's Actions tab. Zooming in on the map zooms the sheet too, and then the dice buttons disappear.
+- You can also ask Claude Code, in this folder, to run any of this for you, or to add and remove skeletons. `playbook.md` tells it how.
 - If it says a D&D Beyond tab is not answering, that tab has probably crashed. Click on it, reload it if needed, and try again. Skeleton HP is saved on D&D Beyond, so it isn't lost.
 - The sheet's custom action rolls +1 to hit and 1d6+6. The program keeps only the dice and applies a skeleton's +5 to hit, 1d6+3 piercing and 5 necrotic. Change these with `--bonus`, `--piercing` and `--necrotic`.
 - **`hit` and `dmg` post to the campaign's Game Log**, which shows the sheet's numbers.
