@@ -96,3 +96,28 @@ export function parseMove(words) {
   if (!right && !up) throw new Error('that would leave them where they are');
   return { who: words.slice(0, at), right, up };
 }
+
+// A spot for each skeleton in rings around center, on the map squares that the first skeleton lines up with.
+// Skeletons already on one of those squares keep it, so nobody has to wait for anybody else to move.
+export function guardSpots(center, skeletons, taken, square) {
+  const snap = (v, ref) => ref + Math.round((v - ref) / square) * square;
+  const mid = { x: snap(center.x, skeletons[0].x), y: snap(center.y, skeletons[0].y) };
+  const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const cells = [];
+  for (let ring = 1; cells.length < skeletons.length; ring++) {
+    const here = [];
+    for (let i = -ring; i <= ring; i++) for (let j = -ring; j <= ring; j++) {
+      const cell = { x: mid.x + i * square, y: mid.y + j * square };
+      if (Math.max(Math.abs(i), Math.abs(j)) === ring && !taken.some(t => far(t, cell) < square / 2)) here.push(cell);
+    }
+    cells.push(...here.sort((a, b) => far(a, mid) - far(b, mid)));
+  }
+  cells.length = skeletons.length;
+  const spots = skeletons.map(s => { const at = cells.findIndex(c => far(c, s) < square / 50); return at < 0 ? null : cells.splice(at, 1)[0]; });
+  for (const cell of cells) {
+    let best = -1;
+    skeletons.forEach((s, i) => { if (!spots[i] && (best < 0 || far(s, cell) < far(skeletons[best], cell))) best = i; });
+    spots[best] = cell;
+  }
+  return spots;
+}

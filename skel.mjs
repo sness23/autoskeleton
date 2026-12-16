@@ -7,7 +7,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { parseArgs } from 'node:util';
 import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
-import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
+import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, guardSpots, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
 import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
 
 const { values: opt } = parseArgs({ options: {
@@ -35,7 +35,8 @@ const HELP = `commands:
   hurt failed 28     after a save: hurt only those who failed (or: hurt passed 14)
   move C2 up 3       move skeletons on the map by squares: up down left right (or north south...)
   move A left 2 down 1   a whole squad, keeping its shape
-  move back          undo the last move or form
+  guard              everyone surrounds you on the map (or just some: guard A B)
+  move back          undo the last move, guard or form
   mage               cast Mage Armor on yourself: uses a 1st-level slot, AC +3
   shield             cast Shield: uses a 1st-level slot, AC +5
   mage off           take the bonus off when it ends (or: shield off)
@@ -322,17 +323,19 @@ async function findMap() {
 }
 
 // The map is drawn on a canvas, so the tokens are read from React's state. That state also holds
-// everything the DM has hidden: return only this character's own companions, never anything else.
+// everything the DM has hidden: return only this character and its own companions, never anything else.
 const readMap = ownerId => `(() => {
   const root = document.querySelector('[data-testid=select-tool]');
   let f = root?.[Object.keys(root).find(k => k.startsWith('__reactFiber'))];
   if (!f) throw new Error('no map showing; is your DM hosting a session?');
   while (f.return) f = f.return;
+  let me = null; // the player's own character
   const tokens = {}, scales = new Set(), seen = new Set(), stack = [f.stateNode?.current ?? f];
   const look = (v, depth) => {
     if (!v || typeof v !== 'object' || v instanceof Node || v.stateNode || v.containerInfo || seen.has(v) || depth > 5) return;
     seen.add(v);
     if ('entityId' in v && 'position' in v) {
+      if (v.type === 'CHARACTER' && Number(v.entityId) === ${ownerId}) me = { x: v.position[0], y: v.position[1] };
       if (v.type === 'COMPANION' && Number(v.ownerCharacterId) === ${ownerId}) tokens[v.entityId] = { x: v.position[0], y: v.position[1] };
       return;
     }
@@ -347,7 +350,7 @@ const readMap = ownerId => `(() => {
     if (x.sibling) stack.push(x.sibling);
     if (x.child) stack.push(x.child);
   }
-  return { tokens, scales: [...scales] };
+  return { me, tokens, scales: [...scales] };
 })()`;
 
 // Presses + beside one skeleton in the Token Browser's Companions list. Names there end in * once customized.
@@ -450,11 +453,11 @@ const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 0.05;
 let lastSpots = null; // where skeletons were before the last move or form: { scale, chosen, spots }
 
 async function readSpots(map, chosen) {
-  const { tokens, scales } = await map.evaluate(readMap(chosen[0].ownerId));
+  const { me, tokens, scales } = await map.evaluate(readMap(chosen[0].ownerId));
   if (scales.length !== 1) throw new Error('cannot tell the size of this map\'s squares');
   const missing = chosen.filter(s => !tokens[s.id]);
   if (missing.length) throw new Error(`not on the map yet: ${missing.map(s => s.name).join(' ')} (use the map command)`);
-  return { tokens, scale: scales[0], square: scales[0] * 10 };
+  return { me, tokens, scale: scales[0], square: scales[0] * 10 };
 }
 
 // Drags each skeleton to its spot, checking its name first. Returns how many moved.
@@ -534,6 +537,20 @@ async function move(words) {
     const moved = await dragTo(map, chosen, spots, tokens, square);
     const feet = back ? 0 : Math.max(Math.abs(plan.right), Math.abs(plan.up)) * 5;
     console.log(back ? `  moved ${moved} back` : `  moved ${moved}: ${feet} feet${feet > 30 ? ' (their speed is 30, so more than one move)' : ''}`);
+  } finally { map.close(); }
+}
+
+async function guard(words) {
+  const chosen = pick(await loadArmy(), words.length ? words : ['all']).filter(s => hp(s) > 0);
+  if (!chosen.length) throw new Error('those are all destroyed');
+  const map = await findMap();
+  try {
+    const { me, tokens, square } = await readSpots(map, chosen);
+    if (!me) throw new Error('your own character is not on the map');
+    const going = new Set(chosen.map(s => String(s.id)));
+    const taken = Object.keys(tokens).filter(id => !going.has(id)).map(id => tokens[id]);
+    const moved = await dragTo(map, chosen, guardSpots(me, chosen.map(s => tokens[s.id]), taken, square), tokens, square);
+    console.log(`  ${chosen.length} skeletons around you (${moved} moved)`);
   } finally { map.close(); }
 }
 
@@ -683,6 +700,7 @@ async function command(line) {
   if (cmd === 'map') return placeOnMap(args);
   if (cmd === 'form') return formUp(args);
   if (cmd === 'move') return move(args);
+  if (cmd === 'guard') return guard(args);
   if (cmd === 'hurt' || cmd === 'heal') return changeHp(args, cmd === 'hurt' ? hurt : heal);
   if (cmd === 'undo') {
     if (!undoStack.length) throw new Error('nothing to undo');

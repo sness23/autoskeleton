@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pick, hurt, heal, hp, alive, grid, isLabel, formation, parseMove, rollSaves, splitSaves } from './army.mjs';
+import { pick, hurt, heal, hp, alive, grid, isLabel, formation, guardSpots, parseMove, rollSaves, splitSaves } from './army.mjs';
 
 const sk = (name, removed = 0, temp = 0) => ({ id: name, name, max: 23, removed, temp });
 const army = ['B2', 'A10', 'A1', 'A2', 'A3', 'B1'].map(n => sk(n));
@@ -55,4 +55,16 @@ test('move: directions add up, and a number is optional', () => {
   assert.throws(() => parseMove(['up', '3']), /say who/);
   assert.throws(() => parseMove(['A1', '3', 'up']) && parseMove(['A1', 'up', '3', 'x']), /say who/);
   assert.throws(() => parseMove(['A1', 'up', '1', 'down', '1']), /where they are/);
+});
+test('guard: full rings around the center, using every spot once', () => {
+  const block = Array.from({ length: 48 }, (_, i) => ({ x: 10 + i % 6, y: Math.floor(i / 6) }));
+  const spots = guardSpots({ x: 0.3, y: 0.2 }, block, [], 1);
+  assert.equal(new Set(spots.map(p => `${p.x},${p.y}`)).size, 48);
+  assert.ok(spots.every(p => Math.max(Math.abs(p.x), Math.abs(p.y)) <= 3 && (p.x || p.y)));
+});
+test('guard: skips taken squares and leaves those already in place', () => {
+  const four = [{ x: 1, y: 0 }, { x: 5, y: 5 }, { x: 5, y: 6 }, { x: 5, y: 7 }];
+  const spots = guardSpots({ x: 0, y: 0 }, four, [{ x: 0, y: 1.2 }], 1);
+  assert.deepEqual(spots[0], { x: 1, y: 0 });
+  assert.ok(!spots.some(p => p.x === 0 && p.y === 1));
 });

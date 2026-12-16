@@ -48,6 +48,7 @@ echo q > /path/in/scratchpad/in
 | Add skeletons | `python3 helper.py add E9 E10` |
 | Put them on the map | `map E9-E10` in `skel.mjs` |
 | Move some of them | `move C2 up 3`, `move A left 2 down 1`, `move back` in `skel.mjs` |
+| Surround the user's character | `guard`, or `guard A` for one squad, in `skel.mjs` |
 | Line everyone up | `form all 6` in `skel.mjs` |
 | Save or restore an arrangement | `form save NAME`, `form NAME` in `skel.mjs` (`form keep` is the squads inside Old Owl Well) |
 | Take tokens off the map | `python3 helper.py unmap E9 E10` |

@@ -65,8 +65,10 @@ Your AC and slots change on the sheet right away. `off` doesn't give the slot ba
 move C2 up 3             one skeleton
 move A left 2 down 1     a whole squad
 move A1-A5 D east 4      several at once
-move back                undo the last move or form (until you quit)
+move back                undo the last move, guard or form (until you quit)
 ```
+
+`guard` brings everyone around your own character in rings (8, then 16, then 24). `guard A` or `guard A B` brings only some. Those already in a good place stay put, so if you walk somewhere, type it again. Squads get mixed up; `form NAME` sorts them out. It doesn't know about walls, tents or other tokens.
 
 Directions are up, down, left, right, or north, south, east, west, written out in full. It won't put them on top of your other skeletons or your familiar; then nobody moves. It can't see walls, enemies or other players' tokens, so check the map first. One square is 5 feet.
 
