@@ -39,6 +39,7 @@ HP is saved to your D&D Beyond character. An open sheet shows the old numbers un
 
 ### Good to know
 
+- If it says a D&D Beyond tab is not answering, that tab has probably crashed. Click on it, reload it if needed, and try again. Skeleton HP is saved on D&D Beyond, so it isn't lost.
 - The sheet's custom action rolls +1 to hit and 1d6+6. The program keeps only the dice and applies a skeleton's +5 to hit, 1d6+3 piercing and 5 necrotic. Change these with `--bonus`, `--piercing` and `--necrotic`.
 - **`hit` and `dmg` post to the campaign's Game Log**, which shows the sheet's numbers.
 - Run the tests with `node --test`.

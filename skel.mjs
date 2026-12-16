@@ -57,7 +57,9 @@ async function connect(url) {
   ws.onclose = () => { for (const f of waiting.values()) f({ error: { message: 'tab closed' } }); waiting.clear(); };
   const send = (method, params = {}) => new Promise((ok, no) => {
     if (ws.readyState !== WebSocket.OPEN) return no(new Error('tab closed'));
-    waiting.set(++id, m => m.error ? no(new Error(m.error.message)) : ok(m.result));
+    // A crashed tab still accepts connections but never answers.
+    const timer = setTimeout(() => no(new Error('a D&D Beyond tab is not answering; click on it, reload it if needed, and try again')), 20000);
+    waiting.set(++id, m => { clearTimeout(timer); m.error ? no(new Error(m.error.message)) : ok(m.result); });
     ws.send(JSON.stringify({ id, method, params }));
   });
   const evaluate = async expression => {
