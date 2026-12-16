@@ -8,6 +8,7 @@ import readline from 'node:readline';
 import { parseArgs } from 'node:util';
 import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
 import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, SAVES, rollSaves, splitSaves } from './army.mjs';
+import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
@@ -32,6 +33,10 @@ const HELP = `commands:
             add adv or dis at the end for advantage or disadvantage
   save dex A1-A8     the same when you don't know the DC; then: dc 15
   hurt failed 28     after a save: hurt only those who failed (or: hurt passed 14)
+  mage               cast Mage Armor on yourself: uses a 1st-level slot, AC +3
+  shield             cast Shield: uses a 1st-level slot, AC +5
+  mage off           take the bonus off when it ends (or: shield off)
+  shield 2           use a 2nd-level slot instead (works for mage too)
   map A     put squad A on the Maps VTT (same targets as hurt); skips any already there
   form all 5         line them up in rows of 5 on the map, starting from the first one
   form save keep     remember where everyone is now, under a name; form keep puts them back
@@ -178,6 +183,56 @@ async function changeHp(words, change) {
 async function showArmy() {
   const army = await loadArmy();
   console.log(`\n${grid(army)}\n  ${alive(army).length} of ${army.length} standing`);
+}
+
+// --- Your own AC spells ---------------------------------------------------------
+// Finds the sheet's own data store, so changes show up at once and are saved by the page itself.
+const STORE = `const root = document.querySelector('#character-tools-target');
+  const key = root && Object.keys(root).find(k => k.startsWith('__reactContainer'));
+  let store; const stack = [key ? root[key].stateNode?.current ?? root[key] : null];
+  for (let n = 0; stack.length && !store && n < 60000; n++) {
+    const f = stack.pop(); if (!f) continue;
+    const p = f.memoizedProps;
+    store = [p?.store, p?.value?.store].find(s => typeof s?.dispatch === 'function' && typeof s.getState === 'function');
+    stack.push(f.sibling, f.child);
+  }
+  if (!store) throw new Error('cannot find the sheet data; try reloading the sheet');
+  const send = (type, payload) => store.dispatch({ type: 'character.' + type, payload, meta: { commit: { type: 'character.' + type + '_COMMIT' } } });
+  const AC_MISC = 3; // D&D Beyond's number for "Additional Misc Bonus"
+  const readSelf = () => {
+    const c = store.getState().character;
+    const misc = c.characterValues.find(v => v.typeId === AC_MISC);
+    const wizard = c.classes[0];
+    return { misc: { value: misc?.value ?? null, notes: misc?.notes ?? null },
+      used: c.spellSlots.map(s => s.used), max: wizard.definition.spellRules.levelSpellSlots[wizard.level],
+      ac: Number(document.querySelector('.ddbc-armor-class-box')?.innerText.match(/\\d+/)?.[0]) };
+  };`;
+const readSelf = () => tab.evaluate(`(async () => { ${STORE} return readSelf(); })()`);
+
+let shieldUp = false; // only for the reminder when you next attack
+
+async function acSpell(key, arg) {
+  const spell = AC_SPELLS[key], off = arg?.toLowerCase() === 'off';
+  const level = off || !arg ? 1 : int(arg);
+  const me = await readSelf();
+  const on = isOn(me.misc, spell);
+  if (off && !on) throw new Error(`${spell.name} isn't on`);
+  if (!off) {
+    // Shield again just means the last one ran out. Mage Armor lasts 8 hours, so twice is probably a slip.
+    if (on && key === 'mage') throw new Error('Mage Armor is already on; if it ran out, type mage off first');
+    if (!me.max[level - 1]) throw new Error(`you have no level ${level} slots`);
+    if (me.used[level - 1] >= me.max[level - 1]) throw new Error(`no level ${level} slots left; to use a higher one: ${key} ${level + 1}`);
+  }
+  const misc = setSpell(me.misc, spell, !off);
+  const now = await tab.evaluate(`(async () => { ${STORE}
+    ${off ? '' : `send('SPELL_LEVEL_SPELL_SLOTS_SET', { level${level}: ${me.used[level - 1] + 1} });`}
+    ${misc === me.misc ? '' : `send('VALUE_SET', { typeId: AC_MISC, value: ${JSON.stringify(misc.value)}, notes: ${JSON.stringify(misc.notes)}, valueId: null, valueTypeId: null, contextId: null, contextTypeId: null, partyId: null });`}
+    await new Promise(r => setTimeout(r, 1000));
+    return readSelf(); })()`);
+  if ((now.misc.value ?? 0) !== (misc.value ?? 0) || (!off && now.used[level - 1] !== me.used[level - 1] + 1)) throw new Error('the sheet did not take the change; check your AC and spell slots');
+  if (key === 'shield') shieldUp = !off;
+  console.log(`  ${spell.name} ${off ? 'off' : 'cast'}: AC ${now.ac}${off ? '' : `, ${now.max[level - 1] - now.used[level - 1]} of ${now.max[level - 1]} level ${level} slots left`}`);
+  if (!off && key === 'shield') console.log('  It ends at the start of your next turn: shield off');
 }
 
 // --- Saving throws --------------------------------------------------------------
@@ -570,7 +625,7 @@ async function command(line) {
   if (/^\d+$/.test(cmd)) { rules.ac = int(cmd); return report(false); }
   if (cmd === 'ac') { rules.ac = arg ? int(arg) : null; return report(!arg); }
   if (cmd === 'new') { volley = newVolley(); return console.log('--- new volley ---'); }
-  if (cmd in HIT) { const n = arg ? int(arg) : alive(await loadArmy()).length; if (n < 1) throw new Error('no skeletons standing'); volley = newVolley(); console.log('--- new volley ---'); return rollMany(0, n, HIT[cmd]); }
+  if (cmd in HIT) { if (shieldUp) console.log('  Shield is still on; if your new turn has started, type: shield off'); const n = arg ? int(arg) : alive(await loadArmy()).length; if (n < 1) throw new Error('no skeletons standing'); volley = newVolley(); console.log('--- new volley ---'); return rollMany(0, n, HIT[cmd]); }
   if (cmd === 'dmg') {
     if (arg) rules.ac = int(arg);
     if (rules.ac === null) throw new Error('add the lowest number that hits, like: dmg 13');
@@ -585,6 +640,7 @@ async function command(line) {
     Object.assign(lastSave, splitSaves(lastSave.rolls, int(arg)));
     return showSave();
   }
+  if (Object.hasOwn(AC_SPELLS, cmd)) return acSpell(cmd, arg);
   if (cmd === 'hp') return showArmy();
   if (cmd === 'map') return placeOnMap(args);
   if (cmd === 'form') return formUp(args);

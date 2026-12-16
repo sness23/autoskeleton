@@ -105,6 +105,8 @@ After a save, D&D Beyond sends a `character-sheet/character-update/fulfilled` me
 
 **Saving throws (`save`):** the sheet's dice tray (`.dice-rolling-panel`) throws many dice as one roll. `THROW` presses its `d20` button once per die, checks `data-quantity`, and presses `diceRollButton`. The result is one message with `action: 'custom'` and every die in `rolls[0].result.values`, which go to the skeletons in label order. Up to 48 dice were tested, so bigger saves use several throws. The tray remembers its "Rolling to" setting (everyone, or the DM only), and the program leaves it as it is.
 
+**Mage Armor and Shield (`mage`, `shield`):** `STORE` finds the sheet's Redux store through React, then sends the same actions as the sheet's own buttons, so the page updates live and saves by itself. `character.SPELL_LEVEL_SPELL_SLOTS_SET` with `{ level1: 2 }` sets how many slots are used. `character.VALUE_SET` with `typeId` 3 is AC's "Additional Misc Bonus"; its note (`Mage Armor + Shield`) is how the program knows which spells are on, and null clears it. Each action needs `meta.commit.type` (the same name plus `_COMMIT`). The number of slots you have comes from the class's `spellRules.levelSpellSlots`, because `spellSlots[].available` is always 0.
+
 ## 6. Maps tokens
 
 `map` and `form` work in the `dndbeyond.com/games/<campaign id>` tab, looked for on port 9223 and then 9222, which only shows a map while the DM is hosting.

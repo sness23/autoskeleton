@@ -26,6 +26,7 @@ Running needs Chrome on `--remote-debugging-port=9222` with the character sheet 
 
 - `volley.mjs`: pure game logic (hits, crits, damage split, the to-hit table). Tested by `volley.test.mjs`.
 - `army.mjs`: pure skeleton HP logic (target syntax like `A1-A5`, damage, the grid). Tested by `army.test.mjs`.
+- `spells.mjs`: pure logic for the player's own AC spells. Tested by `spells.test.mjs`.
 - `skel.mjs`: everything else: Chrome DevTools Protocol connection, page scripts, output, command loop.
 
 Rolling and counting are decoupled. Commands only press buttons in the page; results come back through a separate 250 ms poll of D&D Beyond's message broker, which the page script subscribes to. So rolls the user makes by hand are counted exactly like ones the CLI makes, and `clickMany` waits for its results to show up in `volley`.

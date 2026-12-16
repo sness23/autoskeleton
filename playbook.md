@@ -37,6 +37,7 @@ echo q > /path/in/scratchpad/in
 - Report hits, crits, piercing, necrotic and the total. Piercing and necrotic separately, because monsters resist them separately.
 - Check the attack count equals the number standing. It once showed 89 for 62, because the page announces each roll twice.
 - Saving throws: `save dex 15 A1-A8`, then `hurt failed 28` and `hurt passed 14` **in the same run**, because the program forgets who failed when it closes. If the damage isn't known yet, keep the process open as above.
+- The user's own defenses: `mage` and `shield` use a real spell slot and change AC on the sheet. `shield off` when their next turn starts. After testing, put the slots back.
 - Enemy damage: `hurt A1-A5 14`. Mistakes: `undo`.
 - With Faerie Fire or other advantage, `hita`.
 
