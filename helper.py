@@ -7,10 +7,15 @@
   helper.py add E9 E10 ...      create skeletons on the sheet (Max HP 23, or --hp N)
   helper.py remove E9 E10 ...   DELETE skeletons from the sheet
   helper.py unmap E9 E10 ...    remove their tokens from the map; the sheet keeps them
+  helper.py grid F              save a map picture to F with each square's column,row drawn on it (needs Pillow)
+  helper.py place C2=2,-10 ...  move skeletons to those squares
+  helper.py self                your AC, AC bonuses and spell slots
+  helper.py slots 1=0 2=1 ...   set how many slots of a level are used (for undoing tests)
 
 Needs Chrome on --remote-debugging-port=9222 (the map may be in a second one on 9223) and the Python websocket-client package.
 """
-import base64, json, pathlib, re, sys, time, urllib.request
+import base64, json, math, pathlib, re, sys, time, urllib.request
+from collections import Counter
 import websocket
 
 PORTS = {"sheet": [9222], "map": [9223, 9222]}  # the map can be in a second browser; first one found is used
@@ -42,6 +47,8 @@ class Tab:
                 r = json.loads(self.ws.recv())
             except websocket.WebSocketTimeoutException:
                 sys.exit("the tab is not answering; it may have crashed. Bring it to the front or reload it.")
+            except (websocket.WebSocketConnectionClosedException, ConnectionError):
+                sys.exit("the tab or its browser was closed")
             if r.get("id") == self.n:
                 if "error" in r:
                     sys.exit(f"{method}: {r['error']['message']}")
@@ -205,6 +212,130 @@ def remove(labels):
     t.run("await openTab('actions');")
 
 
+def own_map(tab):
+    """What skel.mjs's filtered reader returns, plus the skeletons' ids and where the squares are."""
+    sheet = Tab("sheet")
+    owner = sheet.js("location.pathname.match(/characters\\/(\\d+)/)[1]")
+    ids = {c["name"]: str(c["id"]) for c in sheet.run("return await extras()") if re.fullmatch(r"[A-Z]\d+", c["name"] or "")}
+    # READ returns only this character's tokens: never read the rest, some are hidden by the DM.
+    read = re.search(r"const readMap = ownerId => `(.*?)`;\n", SKEL, re.S)[1].replace("${ownerId}", owner)
+    seen = tab.js(read)
+    if len(seen["scales"]) != 1:
+        sys.exit("cannot tell the size of this map's squares")
+    sq = seen["scales"][0] * 10
+    # Squares line up with most of the skeletons already on the map.
+    phase = lambda k: Counter(round(seen["tokens"][i][k] / sq % 1, 2) % 1 for i in ids.values() if i in seen["tokens"]).most_common(1)
+    if not phase("x"):
+        sys.exit("put at least one skeleton on the map first")
+    px, py = phase("x")[0][0], phase("y")[0][0]
+    center = lambda col, row: ((col + px) * sq, (py - 1 - row) * sq if py else -row * sq)
+    return ids, read, seen["tokens"], sq, center
+
+
+def measure(tab):
+    tab.widen()
+    view = tab.js(re.search(r"const VIEW = `(.*?)`;\n", SKEL, re.S)[1]) or sys.exit("cannot tell where the map is on screen; reload it")
+    return lambda p: (view["x"] + p[0] * view["unit"], view["y"] - p[1] * view["unit"])
+
+
+MENU_NAME = "(() => { let p = document.querySelector('[data-testid=edit-name-button]'); while (p && !p.innerText.trim()) p = p.parentElement; return p?.innerText.trim().split('\\n')[0].replace(/\\*$/, '') ?? ''; })()"
+
+
+def grid(path):
+    from PIL import Image, ImageDraw, ImageFont
+    t = Tab("map")
+    t.send("Page.bringToFront")
+    _, _, tokens, sq, center = own_map(t)
+    screen = measure(t)
+    t.shot(path)
+    im = Image.open(path).convert("RGB")
+    k = im.width / t.js("innerWidth")
+    # Only the part around your own tokens, with 6 squares to spare, enlarged until the numbers are readable.
+    xs, ys = zip(*(screen((p["x"], p["y"])) for p in tokens.values()))
+    one = screen((sq, 0))[0] - screen((0, 0))[0]
+    box = [max(0, (min(xs) - 6 * one) * k), max(0, (min(ys) - 6 * one) * k), min(im.width, (max(xs) + 6 * one) * k), min(im.height, (max(ys) + 6 * one) * k)]
+    zoom = min(90 / (one * k), 2000 / max(box[2] - box[0], box[3] - box[1]))
+    im = im.crop([round(v) for v in box]).resize((round((box[2] - box[0]) * zoom), round((box[3] - box[1]) * zoom)))
+    draw, font = ImageDraw.Draw(im), ImageFont.load_default(size=max(10, 0.2 * one * k * zoom))
+    for col in range(-40, 41):
+        for row in range(-40, 41):
+            x, y = screen(center(col, row))
+            x, y = (x * k - box[0]) * zoom, (y * k - box[1]) * zoom
+            if 0 < x < im.width and 0 < y < im.height:
+                draw.text((x, y), f"{col},{row}", font=font, fill=(255, 0, 255), stroke_width=2, stroke_fill="white", anchor="mm")
+    im.save(path)
+    print("saved", path)
+
+
+def place(words):
+    want = {}
+    for w in words:
+        m = re.fullmatch(r"([A-Z]\d+)=(-?\d+),(-?\d+)", w) or sys.exit(f"cannot read {w!r}; like: C2=2,-10")
+        want[m[1]] = (int(m[2]), int(m[3]))
+    check_labels(list(want))
+    if len(want) != len(words) or len(set(want.values())) != len(want):
+        sys.exit("one square per skeleton, please")
+    t = Tab("map")
+    t.send("Page.bringToFront")
+    ids, read, tokens, sq, center = own_map(t)
+    if missing := [l for l in want if ids.get(l) not in tokens]:
+        sys.exit(f"not on the map: {missing}")
+    goal = {l: center(*c) for l, c in want.items()}
+    at = lambda i: (tokens[i]["x"], tokens[i]["y"])
+    staying = [i for i in tokens if i not in {ids[l] for l in want}]
+    if any(math.dist(at(i), g) < sq / 2 for i in staying for g in goal.values()):
+        sys.exit("one of your own tokens that isn't moving is on one of those squares; nobody moved")
+    screen = measure(t)
+    mouse = lambda kind, p, **more: t.send("Input.dispatchMouseEvent", type=kind, x=p[0], y=p[1], **more)
+    todo = [l for l in want if math.dist(at(ids[l]), goal[l]) > 0.05]
+    moved = 0
+    while todo:
+        # Go where nobody is still waiting to leave, so tokens never stack.
+        label = next((l for l in todo if all(o == l or math.dist(at(ids[o]), goal[l]) >= 0.85 * sq for o in todo)), None)
+        if not label:
+            sys.exit(f"they are in each other's way; {moved} moved, left: {todo}")
+        a, b = screen(at(ids[label])), screen(goal[label])
+        if any(t.js(f"document.elementFromPoint({x}, {y})?.tagName") != "CANVAS" for x, y in (a, b)):
+            sys.exit(f"{label} or its square is off screen or behind a panel; {moved} moved")
+        mouse("mouseMoved", a)
+        time.sleep(0.1)
+        for kind in ("mousePressed", "mouseReleased"):
+            mouse(kind, a, button="left", clickCount=1)
+        time.sleep(0.4)
+        if t.js(MENU_NAME) != label:  # don't print what it was: it could be somebody else's
+            sys.exit(f"clicked {label} but something else was selected; {moved} moved")
+        mouse("mousePressed", a, button="left", buttons=1, clickCount=1)
+        time.sleep(0.06)
+        for i in range(1, 7):
+            mouse("mouseMoved", (a[0] + (b[0] - a[0]) * i / 6, a[1] + (b[1] - a[1]) * i / 6), button="left", buttons=1)
+            time.sleep(0.025)
+        mouse("mouseReleased", b, button="left", clickCount=1)
+        for _ in range(12):
+            time.sleep(0.15)
+            tokens = t.js(read)["tokens"]
+            if math.dist(at(ids[label]), goal[label]) < 0.05:
+                break
+        else:
+            sys.exit(f"{label} did not land where expected; {moved} moved")
+        todo.remove(label)
+        moved += 1
+    print(moved, "moved;", len(want), "in place")
+
+
+def my_state(change=""):
+    store = re.search(r"const STORE = `(.*?)`;\n", SKEL, re.S)[1].replace("\\\\", "\\")
+    me = Tab("sheet").js("(async () => {" + store + change + " return readSelf(); })()")
+    print("AC", me["ac"], "| AC bonus:", me["misc"]["value"] or 0, me["misc"]["notes"] or "")
+    print("slots used:", "  ".join(f"level {i + 1}: {u} of {m}" for i, (u, m) in enumerate(zip(me["used"], me["max"])) if m))
+
+
+def slots(words):
+    if not words or not all(re.fullmatch(r"[1-9]=\d", w) for w in words):
+        sys.exit("like: slots 1=0 2=1")
+    used = {f"level{w[0]}": int(w[2]) for w in words}
+    my_state(f"send('SPELL_LEVEL_SPELL_SLOTS_SET', {json.dumps(used)}); await new Promise(r => setTimeout(r, 1500));")
+
+
 def unmap(labels):
     owner = Tab("sheet").js("location.pathname.match(/characters\\/(\\d+)/)[1]")
     ids = {c["name"]: str(c["id"]) for c in Tab("sheet").run("return await extras()")}
@@ -253,6 +384,14 @@ if __name__ == "__main__":
         status()
     elif cmd == "shot" and len(args) == 2 and args[0] in ("sheet", "map"):
         Tab(args[0]).shot(args[1])
+    elif cmd == "grid" and len(args) == 1:
+        grid(args[0])
+    elif cmd == "place" and args:
+        place(args)
+    elif cmd == "self":
+        my_state()
+    elif cmd == "slots":
+        slots(args)
     elif cmd == "spells":
         spells()
     elif cmd in ("add", "remove", "unmap"):
