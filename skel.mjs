@@ -11,7 +11,7 @@ import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, guardS
 import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
 import { parseBuild, preparedNames, planBuild, matchBuild, listSpells, swapBuild } from './builds.mjs';
 import { bloodied, hitDiceToRoll, heals, vitalityTarget } from './healing.mjs';
-import { CONDITIONS, DISADVANTAGE, parseCond, addCond, clearCond, clearDead, attackGroups, autoFails, ringPlan, inCircle, restoreConds } from './conditions.mjs';
+import { CONDITIONS, DISADVANTAGE, parseCond, addCond, clearCond, clearDead, attackGroups, autoFails, ringPlan, inCircle, restoreConds, condsOf } from './conditions.mjs';
 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
@@ -189,21 +189,21 @@ async function changeHp(words, change) {
   const amount = int(words.at(-1));
   if (amount < 1) throw new Error('the amount must be 1 or more');
   // Always start from the saved HP, since it can also be edited on the sheet.
-  const before = (await resolve(await loadArmy(), words.slice(0, -1))).filter(s => hp(s) > 0);
+  const army = await loadArmy();
+  const before = (await resolve(army, words.slice(0, -1))).filter(s => hp(s) > 0);
   if (!before.length) throw new Error('those are already destroyed');
   const after = before.map(s => change(s, amount));
-  const army = await loadArmy();
-  let state = loadConditions(army);
-  undoStack.push(undoEntry(before, state));
+  const state = loadConditions(army);
+  undoStack.push(undoEntry(before, state, after.filter(s => hp(s) === 0).map(s => s.name)));
   await saveHp(after);
   console.log('  ' + after.map((s, i) => `${s.name} ${hp(before[i])}>${hp(s) || 'DESTROYED'}`).join('   '));
   await afterDeaths(after.filter(s => hp(s) === 0), state);
   await showArmy();
 }
 
-// What undo needs: the skeletons' HP and conditions as they were. self is Askeletor's HP, when it changed.
-const undoEntry = (skeletons, state, self = null) =>
-  ({ skeletons, conditions: Object.fromEntries(skeletons.map(s => [s.name, state.conditions[s.name] ?? []])), self });
+// What undo needs: the skeletons' HP as it was, the conditions of those that died (dying clears them),
+// and Askeletor's HP when it changed.
+const undoEntry = (skeletons, state, dead, self = null) => ({ skeletons, conditions: condsOf(state, dead), self });
 
 // The dead lose their conditions and get a red ring.
 async function afterDeaths(dead, state) {
@@ -789,6 +789,7 @@ async function syncRings(army, state, say = false) {
   }
   const rings = { ...state.rings }, done = [], failed = [];
   try {
+    if (!army.length) return state;
     const read = () => map.evaluate(readMap(army[0].ownerId));
     const { tokens, rings: now } = await read();
     const placed = army.filter(s => tokens[s.id]);
@@ -806,12 +807,17 @@ async function syncRings(army, state, say = false) {
         await setRing(map, s, screen(tokens[s.id]), color);
         let ok = false;
         for (let i = 0; i < 10 && !ok; i++) { await sleep(150); ok = ((await read()).rings[s.id] ?? null) === color; }
-        if (!ok) throw new Error('the ring did not change');
-        if (color) rings[name] = color; else delete rings[name];
+        // A new ring is recorded even if it hasn't shown yet, and one being taken off stays recorded until it's gone,
+        // so the next rings can always finish the job.
+        if (color) rings[name] = color; else if (ok) delete rings[name];
+        if (!ok) throw new Error('the ring did not change in time');
         done.push(`${name} ${color ?? 'no ring'}`);
         console.log(`  ring: ${name} ${color ?? 'off'}`);
       } catch (e) { failed.push(`${name} (${e.message})`); }
     }
+  } catch (e) {
+    // HP and conditions are already saved, so don't let this look like the whole command failed.
+    console.log(`  conditions saved; rings not changed (${e.message}); type rings later`);
   } finally { map.close(); }
   const after = { ...state, rings };
   saveConditions(after);
@@ -894,7 +900,7 @@ async function harvest(words) {
   const me = await readMe();
   if (!bloodied(me)) throw new Error(`you aren't Bloodied (${me.hp} of ${me.max})`);
   const state = loadConditions(army);
-  undoStack.push(undoEntry([s], state, { removed: me.removed, temp: me.temp, hp: me.hp }));
+  undoStack.push(undoEntry([s], state, [s.name], { removed: me.removed, temp: me.temp, hp: me.hp }));
   const dead = { ...s, removed: s.max, temp: 0 };
   await saveHp([dead]);
   const now = heals(me.hp, me.max, me.level);
@@ -936,6 +942,9 @@ async function cast(words) {
         target = name && army.find(s => s.name === name);
         if (!target) parts.push('Undead Vitality: no hurt skeleton within 60 feet');
       }
+    } catch (e) {
+      // Life Manipulation already happened: report it, or the user may cast again.
+      parts.push(`Undead Vitality: ${e.message}; name one: cast ${slot} A3`);
     } finally { map.close(); }
   }
   if (target) {

@@ -91,3 +91,6 @@ export const inCircle = (p, c) => Math.hypot(p.x - c.x, p.y - c.y) <= c.r;
 // saved is { A1: ['prone'], A3: [] }: each skeleton's conditions as they were.
 export const restoreConds = (state, saved) => Object.entries(saved).reduce(
   (st, [name, conds]) => conds.reduce((s2, c) => addCond(s2, [name], c), clearCond(st, [name], null)), state);
+
+// Each named skeleton's conditions, for undo.
+export const condsOf = (state, names) => Object.fromEntries(names.map(n => [n, state.conditions[n] ?? []]));

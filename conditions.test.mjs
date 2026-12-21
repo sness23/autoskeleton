@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ringFor, parseCond, addCond, clearCond, clearDead, attackGroups, autoFails, ringPlan, inCircle, restoreConds } from './conditions.mjs';
+import { ringFor, parseCond, addCond, clearCond, clearDead, attackGroups, autoFails, ringPlan, inCircle, restoreConds, condsOf } from './conditions.mjs';
 
 test('the worst condition picks the ring', () => {
   assert.equal(ringFor(['prone', 'stunned'], false), 'grey');
@@ -59,4 +59,8 @@ test('undo puts back the conditions a skeleton lost when it died', () => {
   s = clearDead(s, ['A1']);
   s = addCond(s, ['A3'], 'charmed');
   assert.deepEqual(restoreConds(s, saved).conditions, { A1: ['prone'], A2: ['blinded'] });
+});
+test('undo keeps only the conditions of the skeletons that died', () => {
+  const s = { conditions: { A1: ['prone'], A2: ['blinded'] }, rings: {} };
+  assert.deepEqual(condsOf(s, ['A2', 'A3']), { A2: ['blinded'], A3: [] });
 });
