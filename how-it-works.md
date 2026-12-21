@@ -120,6 +120,15 @@ After a save, D&D Beyond sends a `character-sheet/character-update/fulfilled` me
 
 **That state includes tokens the DM has hidden from players.** The page script returns only the character's own companions. Never print or save the rest: it spoils the game.
 
+## 7. Conditions, rings and healing
+
+- **Conditions** are kept in `conditions.json` (not committed): `{ conditions: { A1: ['prone'] }, rings: { A1: 'yellow' } }`. `rings` are the colors the program set, so it never removes one the user set by hand. Players can't set conditions on companion tokens (the menu item is disabled), and the program doesn't try.
+- **Rings:** a token's color is `borderColor` on its entity in the map's React state (`readMap` returns it per own companion). To set one: click the token (up to 3 tries), check the name in its menu, `.click()` the menu's "Ring" button, then press the button labelled `Add a {color} ring to the token` or `Remove the color ring from the token` with real mouse events (`.click()` does nothing there), and press Escape. Colors: pink, red, orange, yellow, green, blue, purple, parchment, white, grey, black.
+- **Circles:** `window.__stores` holds the map's store; `game.overlays` has each drawing's `type`, `position`, `size` and `hidden`. The program takes the newest circle with `hidden: false`, filtered in the page.
+- **Askeletor's HP:** `send('HIT_POINTS_SET', { removedHitPoints, temporaryHitPoints })`. Max HP is only worked out by the page; the program reads it from `.ct-quick-info__health`.
+- **Hit Dice:** the only action that sets `classes[].hitDiceUsed` is the Short Rest: `store.dispatch({ type: 'character.SHORT_REST', payload: { classHitDiceUsed: { [classId]: n }, resetMaxHpModifier: false }, meta: {} })`. It also resets anything with `limitedUse.resetType === 1` (short rest; 2 is long rest), so `cast` refuses to mark Hit Dice if any such use is spent. Askeletor has none today.
+- **d6 throws:** the dice tray's `d6` button works like `d20`; the result is one `custom` message whose `diceNotation.set[0].dieType` is `'d6'`. The tray's "Rolling to" buttons are `diceRollToSelfButton` (DM) and `diceRollToEveryoneButton`, the active one has a `rollToActive` class, and the tray closes after a roll.
+
 ## What Claude does from the chat
 
 Claude Code uses the same debug port, mostly through `helper.py` (Python, needs the `websocket-client` package). `playbook.md` says how and when. It does things `skel.mjs` doesn't:

@@ -36,6 +36,14 @@ const HELP = `commands:
             add adv or dis at the end for advantage or disadvantage
   save dex A1-A8     the same when you don't know the DC; then: dc 15
   hurt failed 28     after a save: hurt only those who failed (or: hurt passed 14)
+  circle             as a target: the skeletons inside the newest circle drawn on the map (save dex 15 circle)
+  cond prone A1-A5   give them a condition; their rings change on the map (cond prone failed works too)
+  cond off A3        clear A3's conditions (cond off prone clears prone from everyone)
+  cond               list who has what
+  rings              set every ring on the map to match the conditions and the dead
+  harvest A7         Harvest Undead: A7 drops to 0 and you heal 10; only while you're Bloodied
+  cast 5             after a 5th-level necromancy spell: Life Manipulation, then Undead Vitality
+                     on the most hurt skeleton within 60 feet (or name one: cast 5 A3)
   move C2 up 3       move skeletons on the map by squares: up down left right (or north south...)
   move A left 2 down 1   a whole squad, keeping its shape
   guard              everyone surrounds you on the map (or just some: guard A B)

@@ -33,6 +33,8 @@ echo 'dmg 13' > /path/in/scratchpad/in   # wait for TOTAL
 echo q > /path/in/scratchpad/in
 ```
 
+- **A condition, then an area spell:** `save wis 15 A B`, `cond frightened failed`; later `save dex 15 circle` (the user or DM draws the circle), `hurt failed 28`, `hurt passed 14`. Rings change on the map, so others see them; tell the user before testing `cond` or `rings`.
+- **`cast` rolls Hit Dice in the shared dice tray and changes Askeletor's HP and Hit Dice.** Test it with the tray on "Rolling to DM", and put HP and Hit Dice back after (`HIT_POINTS_SET`, and `SHORT_REST` with `classHitDiceUsed`; see how-it-works.md). Never test `harvest` for real: it destroys a skeleton.
 - **Rolls are real and shared.** Roll only when the user asks for that roll. To test a dice change, the user is fine with test rolls: set the dice tray to "Rolling to DM" first, tell them, and set it back to everyone after.
 - Report hits, crits, piercing, necrotic and the total. Piercing and necrotic separately, because monsters resist them separately.
 - Check the attack count equals the number standing. It once showed 89 for 62, because the page announces each roll twice.

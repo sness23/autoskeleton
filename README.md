@@ -24,7 +24,7 @@ hurt A1-A5 B2 14      take 14 off each
 hurt A 28             the whole A squad (or: all)
 heal A3 12            give HP back; doesn't raise the dead
 undo                  reverse the last hurt or heal
-hit                   with no number: one attack per skeleton still standing
+hit                   with no number: one attack per skeleton that can act (see Conditions)
 ```
 
 HP is saved to your D&D Beyond character. An open sheet shows the old numbers until you reload it. `undo` is forgotten when you quit.
@@ -42,6 +42,46 @@ hurt passed 14         half to those who passed, if the spell says so
 Add `adv` or `dis` at the end for advantage or disadvantage. If the DM doesn't give the DC, leave it out (`save dex A1-A8`), read out the totals, then type `dc 15`. Destroyed skeletons don't roll. `failed` and `passed` mean the last save, until you roll another or quit.
 
 Bonuses: STR +0, DEX +3, CON +2, INT -2, WIS -1, CHA -3. In the Game Log it shows as one big d20 roll, and who sees it depends on the dice tray's "Rolling to" setting.
+
+### Conditions and rings
+
+```
+cond prone A1-A5      give them a condition; their rings change on the map
+cond prone failed     only those who failed the last save (or: passed, circle)
+cond off A3           clear all of A3's conditions
+cond off prone        clear prone from everyone (or: cond off prone A)
+cond                  list who has what
+rings                 set every ring on the map to match
+```
+
+D&D Beyond has nowhere to keep conditions on Extras, so they're kept in `conditions.json` and shown to the table as ring colors:
+
+| Ring | Conditions |
+|---|---|
+| red | dead |
+| grey | paralyzed, stunned, unconscious, incapacitated, turned |
+| orange | blinded |
+| blue | restrained, grappled |
+| purple | frightened, charmed |
+| yellow | prone |
+
+With two conditions, the first color in that list shows. A skeleton that drops to 0 loses its conditions and gets a red ring. Skeletons can't be poisoned or exhausted.
+
+Conditions change rolls. Plain `hit` skips grey ones and rolls with disadvantage for prone, restrained, blinded and frightened ones, in the same volley; `hita` cancels that out. `hit 40` with a number ignores conditions. Paralyzed, stunned and unconscious skeletons fail STR and DEX saves without rolling (they show as `auto`).
+
+`circle` works anywhere names do: draw a circle on the map, then `save dex 15 circle` and `hurt failed 28`. It uses the newest circle anyone drew (the DM's spell area works too), and counts a skeleton inside if its token's center is.
+
+The program never takes off a ring it didn't put on, so a ring you set by hand stays while that skeleton is fine. If the map isn't open, conditions still change; type `rings` later. `undo` after a `hurt` that killed one brings back its conditions and ring.
+
+### Healing yourself
+
+```
+harvest A7        Harvest Undead: A7 drops to 0, you heal your wizard level; only while Bloodied
+cast 5            after casting a 5th-level necromancy spell from a slot
+cast 5 A3         the same, healing A3 with Undead Vitality
+```
+
+`cast` rolls up to 2 Hit Dice (d6) in the dice tray for Life Manipulation, heals you their total plus the slot level, and marks them used on the sheet. Then Undead Vitality heals the skeleton missing the most HP within 60 feet of your token by slot level + wizard level. It doesn't use a slot: cast the spell on the sheet as usual. `undo` reverses `harvest` but not `cast`.
 
 ### Mage Armor and Shield
 
