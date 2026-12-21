@@ -10,7 +10,7 @@ import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from
 import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, guardSpots, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
 import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
 import { parseBuild, preparedNames, planBuild, matchBuild, listSpells, swapBuild } from './builds.mjs';
-import { parseCond, addCond, clearCond, clearDead, ringPlan } from './conditions.mjs';
+import { CONDITIONS, DISADVANTAGE, parseCond, addCond, clearCond, clearDead, attackGroups, autoFails, ringPlan, inCircle } from './conditions.mjs';
 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
@@ -180,7 +180,7 @@ async function changeHp(words, change) {
   const amount = int(words.at(-1));
   if (amount < 1) throw new Error('the amount must be 1 or more');
   // Always start from the saved HP, since it can also be edited on the sheet.
-  const before = pick(await loadArmy(), expand(words.slice(0, -1))).filter(s => hp(s) > 0);
+  const before = (await resolve(await loadArmy(), words.slice(0, -1))).filter(s => hp(s) > 0);
   if (!before.length) throw new Error('those are already destroyed');
   const after = before.map(s => change(s, amount));
   const army = await loadArmy();
@@ -347,7 +347,7 @@ async function throwD20s(count) {
 }
 
 function showSave() {
-  const list = rolls => rolls.map(r => `${r.name} ${r.total}`).join('   ') || 'nobody';
+  const list = rolls => rolls.map(r => `${r.name} ${r.auto ? 'auto' : r.total}`).join('   ') || 'nobody';
   if (!lastSave.failed) return console.log(`  ${list([...lastSave.rolls].sort((a, b) => b.total - a.total))}\n\n  Type dc and the number to beat, like: dc 15`);
   const { passed, failed } = lastSave;
   console.log(`  PASSED ${passed.length}:  ${list(passed)}\n  FAILED ${failed.length}:  ${list(failed)}`);
@@ -361,11 +361,16 @@ async function rollSave(words) {
   let dc = null, mode;
   if (/^\d+$/.test(words[0])) dc = int(words.shift());
   if (/^(adv|dis)$/i.test(words.at(-1))) mode = words.pop().toLowerCase();
-  const who = pick(await loadArmy(), words).filter(s => hp(s) > 0);
+  const army = await loadArmy();
+  const who = (await resolve(army, words)).filter(s => hp(s) > 0);
   if (!who.length) throw new Error('those are already destroyed');
   const bonus = SAVES[ability];
-  console.log(`  ${ability.toUpperCase()} save ${bonus < 0 ? bonus : '+' + bonus}${dc === null ? '' : `, DC ${dc}`}${mode ? `, ${mode === 'adv' ? 'advantage' : 'disadvantage'}` : ''}: throwing for ${who.length}...`);
-  const rolls = rollSaves(who, await throwD20s(who.length * (mode ? 2 : 1)), bonus, mode);
+  // Paralyzed, stunned and unconscious skeletons fail STR and DEX saves without rolling.
+  const auto = new Set(autoFails(who.map(s => s.name), loadConditions(army), ability));
+  const rollers = who.filter(s => !auto.has(s.name));
+  console.log(`  ${ability.toUpperCase()} save ${bonus < 0 ? bonus : '+' + bonus}${dc === null ? '' : `, DC ${dc}`}${mode ? `, ${mode === 'adv' ? 'advantage' : 'disadvantage'}` : ''}: throwing for ${rollers.length}${auto.size ? `, ${auto.size} fail without rolling` : ''}...`);
+  const rolls = rollers.length ? rollSaves(rollers, await throwD20s(rollers.length * (mode ? 2 : 1)), bonus, mode) : [];
+  for (const name of auto) rolls.push({ name, die: null, total: -Infinity, auto: true });
   lastSave = { rolls, ...(dc === null ? {} : splitSaves(rolls, dc)) };
   showSave();
 }
@@ -379,6 +384,38 @@ function expand(words) {
     if (!lastSave[key].length) throw new Error(`nobody ${key}`);
     return lastSave[key].map(r => r.name);
   });
+}
+
+// Targets as typed, plus circle: the skeletons inside the newest circle drawn on the map.
+async function resolve(army, words) {
+  const names = [];
+  for (const w of words) names.push(...(w.toLowerCase() === 'circle' ? await inTheCircle(army) : expand([w])));
+  return pick(army, names);
+}
+
+// The newest visible circle drawn on the map. Never returns anything hidden by the DM.
+const readCircle = `(() => {
+  const st = window.__stores?.find(s => { const x = s.getState(); return x && 'game' in x && 'client' in x; })?.getState();
+  const o = st?.game?.overlays;
+  if (!o) throw new Error("cannot read the map's drawings");
+  const all = o.entities ?? o;
+  const ids = Array.isArray(o.ids) ? o.ids : Object.keys(all);
+  const c = ids.map(id => all[id]).filter(v => v && v.type === 'circle' && v.hidden === false).at(-1);
+  return c ? { x: c.position[0], y: c.position[1], size: c.size } : null;
+})()`;
+const CIRCLE_RADIUS = 1; // radius in map units for each unit of an overlay's size
+
+async function inTheCircle(army) {
+  const map = await findMap();
+  try {
+    const c = await map.evaluate(readCircle);
+    if (!c) throw new Error('draw a circle on the map first');
+    const { tokens } = await map.evaluate(readMap(army[0].ownerId));
+    const inside = army.filter(s => tokens[s.id] && hp(s) > 0 && inCircle(tokens[s.id], { x: c.x, y: c.y, r: c.size * CIRCLE_RADIUS })).map(s => s.name);
+    if (!inside.length) throw new Error('none of your skeletons are inside the circle');
+    console.log(`  in the circle: ${inside.join(' ')}`);
+    return inside;
+  } finally { map.close(); }
 }
 
 // --- Maps VTT -----------------------------------------------------------------
@@ -749,7 +786,7 @@ async function cond(words) {
   const army = await loadArmy();
   let state = loadConditions(army);
   if (!parsed) return listConditions(state);
-  const chosen = pick(army, expand(parsed.who)).filter(s => parsed.off || hp(s) > 0);
+  const chosen = (await resolve(army, parsed.who)).filter(s => parsed.off || hp(s) > 0);
   if (!chosen.length) throw new Error('those are already destroyed');
   const names = chosen.map(s => s.name);
   state = parsed.off ? clearCond(state, names, parsed.cond) : addCond(state, names, parsed.cond);
@@ -871,6 +908,31 @@ async function rollMany(which, n, choice) {
 }
 
 const HIT = { hit: undefined, hita: 'advantage', hitd: 'disadvantage' };
+
+// One attack for each living skeleton that can act. Conditions that give disadvantage roll separately,
+// in the same volley; with hita the two cancel, so those roll flat.
+async function hitAll(cmd) {
+  const army = alive(await loadArmy());
+  if (!army.length) throw new Error('no skeletons standing');
+  const state = loadConditions(army);
+  const g = attackGroups(army.map(s => s.name), state);
+  if (!g.flat.length && !g.dis.length) throw new Error(`nobody can attack (${why(g.out, state, c => CONDITIONS[c] === 'grey')})`);
+  const disMode = cmd === 'hita' ? undefined : 'disadvantage';
+  volley = newVolley();
+  console.log(`--- new volley --- ${g.flat.length} attack${g.dis.length ? `, ${g.dis.length} with disadvantage (${why(g.dis, state, c => DISADVANTAGE.includes(c))})` : ''}${g.out.length ? `, ${g.out.length} can't act (${why(g.out, state, c => CONDITIONS[c] === 'grey')})` : ''}`);
+  clicking = true;
+  try {
+    if (g.flat.length) await clickMany(0, g.flat.length, HIT[cmd]);
+    if (g.dis.length) await clickMany(0, g.dis.length, disMode);
+  } finally { clicking = false; }
+  report();
+}
+// Like "prone 5, blinded 3": each skeleton counted once, by its first condition that matters.
+function why(names, state, matters) {
+  const n = {};
+  for (const name of names) { const c = state.conditions[name].find(matters); n[c] = (n[c] ?? 0) + 1; }
+  return Object.entries(n).map(([c, k]) => `${c} ${k}`).join(', ');
+}
 async function command(line) {
   const [cmd, ...args] = line.trim().split(/\s+/);
   const arg = args[0];
@@ -878,7 +940,14 @@ async function command(line) {
   if (/^\d+$/.test(cmd)) { rules.ac = int(cmd); return report(false); }
   if (cmd === 'ac') { rules.ac = arg ? int(arg) : null; return report(!arg); }
   if (cmd === 'new') { volley = newVolley(); return console.log('--- new volley ---'); }
-  if (cmd in HIT) { if (shieldUp) console.log('  Shield is still on; if your new turn has started, type: shield off'); const n = arg ? int(arg) : alive(await loadArmy()).length; if (n < 1) throw new Error('no skeletons standing'); volley = newVolley(); console.log('--- new volley ---'); return rollMany(0, n, HIT[cmd]); }
+  if (cmd in HIT) {
+    if (shieldUp) console.log('  Shield is still on; if your new turn has started, type: shield off');
+    if (!arg) return hitAll(cmd);
+    const n = int(arg);
+    if (n < 1) throw new Error('give a number of attacks, like: hit 40');
+    volley = newVolley(); console.log('--- new volley ---');
+    return rollMany(0, n, HIT[cmd]);
+  }
   if (cmd === 'dmg') {
     if (arg) rules.ac = int(arg);
     if (rules.ac === null) throw new Error('add the lowest number that hits, like: dmg 13');

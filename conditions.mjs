@@ -7,7 +7,7 @@ export const CONDITIONS = {
 };
 const ORDER = ['red', 'grey', 'orange', 'blue', 'purple', 'yellow'];
 const IMMUNE = ['poisoned', 'exhaustion', 'exhausted'];
-const DISADVANTAGE = ['prone', 'restrained', 'blinded', 'frightened'];
+export const DISADVANTAGE = ['prone', 'restrained', 'blinded', 'frightened'];
 const AUTO_FAIL = ['paralyzed', 'stunned', 'unconscious'];
 
 // The worst one shows.
