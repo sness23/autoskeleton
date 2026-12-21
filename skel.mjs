@@ -437,7 +437,7 @@ const readCircle = `(() => {
   const c = ids.map(id => all[id]).filter(v => v && v.type === 'circle' && v.hidden === false).at(-1);
   return c ? { x: c.position[0], y: c.position[1], size: c.size } : null;
 })()`;
-const CIRCLE_RADIUS = 1; // radius in map units for each unit of an overlay's size
+const CIRCLE_RADIUS = 1; // an overlay's size is its radius in map units (measured against a screenshot)
 
 async function inTheCircle(army) {
   const map = await findMap();

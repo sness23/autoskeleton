@@ -52,7 +52,7 @@ AC 14, HP 23 with Undead Fortitude. STR 10, DEX 16, CON 15, INT 6, WIS 8, CHA 5.
 
 ## Open questions
 
-- Is an overlay's `size` its radius or its diameter? (Measure from a picture.)
+- ~~Is an overlay's `size` its radius or its diameter?~~ Radius (measured 2026-12-21).
 - ~~Can a player put conditions on their own companion tokens?~~ No (spike, 2026-12-20).
 - Does the 2024 rule count a token as inside an area if any part of its square is covered, or only its center?
 
