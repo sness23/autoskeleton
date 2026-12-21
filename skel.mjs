@@ -10,6 +10,7 @@ import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from
 import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, guardSpots, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
 import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
 import { parseBuild, preparedNames, planBuild, matchBuild, listSpells, swapBuild } from './builds.mjs';
+import { parseCond, addCond, clearCond, clearDead, ringPlan } from './conditions.mjs';
 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
@@ -182,10 +183,25 @@ async function changeHp(words, change) {
   const before = pick(await loadArmy(), expand(words.slice(0, -1))).filter(s => hp(s) > 0);
   if (!before.length) throw new Error('those are already destroyed');
   const after = before.map(s => change(s, amount));
-  undoStack.push(before);
+  const army = await loadArmy();
+  let state = loadConditions(army);
+  undoStack.push(undoEntry(before, state));
   await saveHp(after);
   console.log('  ' + after.map((s, i) => `${s.name} ${hp(before[i])}>${hp(s) || 'DESTROYED'}`).join('   '));
+  await afterDeaths(after.filter(s => hp(s) === 0), state);
   await showArmy();
+}
+
+// What undo needs: the skeletons' HP and conditions as they were. self is Askeletor's HP, when it changed.
+const undoEntry = (skeletons, state, self = null) =>
+  ({ skeletons, conditions: Object.fromEntries(skeletons.map(s => [s.name, state.conditions[s.name] ?? []])), self });
+
+// The dead lose their conditions and get a red ring.
+async function afterDeaths(dead, state) {
+  if (!dead.length) return;
+  state = clearDead(state, dead.map(s => s.name));
+  saveConditions(state);
+  await syncRings(await loadArmy(), state);
 }
 
 async function showArmy() {
@@ -386,13 +402,16 @@ const readMap = ownerId => `(() => {
   if (!f) throw new Error('no map showing; is your DM hosting a session?');
   while (f.return) f = f.return;
   let me = null; // the player's own character
-  const tokens = {}, scales = new Set(), seen = new Set(), stack = [f.stateNode?.current ?? f];
+  const tokens = {}, rings = {}, scales = new Set(), seen = new Set(), stack = [f.stateNode?.current ?? f];
   const look = (v, depth) => {
     if (!v || typeof v !== 'object' || v instanceof Node || v.stateNode || v.containerInfo || seen.has(v) || depth > 5) return;
     seen.add(v);
     if ('entityId' in v && 'position' in v) {
       if (v.type === 'CHARACTER' && Number(v.entityId) === ${ownerId}) me = { x: v.position[0], y: v.position[1] };
-      if (v.type === 'COMPANION' && Number(v.ownerCharacterId) === ${ownerId}) tokens[v.entityId] = { x: v.position[0], y: v.position[1] };
+      if (v.type === 'COMPANION' && Number(v.ownerCharacterId) === ${ownerId}) {
+        tokens[v.entityId] = { x: v.position[0], y: v.position[1] };
+        rings[v.entityId] = v.borderColor ?? null;
+      }
       return;
     }
     if (typeof v.tokenScale === 'number') scales.add(v.tokenScale);
@@ -406,7 +425,7 @@ const readMap = ownerId => `(() => {
     if (x.sibling) stack.push(x.sibling);
     if (x.child) stack.push(x.child);
   }
-  return { me, tokens, scales: [...scales] };
+  return { me, tokens, rings, scales: [...scales] };
 })()`;
 
 // Presses + beside one skeleton in the Token Browser's Companions list. Names there end in * once customized.
@@ -517,28 +536,37 @@ async function readSpots(map, chosen) {
 }
 
 // Drags each skeleton to its spot, checking its name first. Returns how many moved.
-async function dragTo(map, chosen, spots, tokens, square) {
-  const read = () => map.evaluate(readMap(chosen[0].ownerId));
-  lastSpots = { scale: square / 10, chosen, spots: chosen.map(s => tokens[s.id]) };
-  await map.send('Page.bringToFront');
+// Turns map points into screen points. If any of points is hidden, lays the page out larger for a moment;
+// that ends by itself when we disconnect from the tab.
+async function screenFor(map, points) {
   let view;
   const screen = p => ({ x: view.x + p.x * view.unit, y: view.y - p.y * view.unit });
   const measure = async () => { view = await map.evaluate(VIEW); if (!view) throw new Error('cannot tell where the map is on screen; reload the map and try again'); };
-  const mouse = (type, p, extra = {}) => map.send('Input.dispatchMouseEvent', { type, ...p, ...extra });
   const onMap = p => map.evaluate(`document.elementFromPoint(${p.x}, ${p.y})?.tagName === 'CANVAS'`);
-  const left = { button: 'left', clickCount: 1 };
-
-  const todo = chosen.map((s, i) => ({ s, to: spots[i] })).filter(({ s, to }) => !near(tokens[s.id], to));
-  const allVisible = async () => { for (const { s, to } of todo) if (!await onMap(screen(tokens[s.id])) || !await onMap(screen(to))) return false; return true; };
+  const allVisible = async () => { for (const p of points) if (!await onMap(screen(p))) return false; return true; };
   await measure();
   if (!await allVisible()) {
-    // Lay the page out larger for a moment. This ends by itself when we disconnect from the tab.
     const resize = k => map.send('Emulation.setDeviceMetricsOverride', { width: Math.round(1600 * k), height: Math.round(1100 * k), deviceScaleFactor: 0, mobile: false });
     await resize(1); await sleep(1000);
     const w = await map.evaluate('innerWidth');
     if (w < 1500) { await resize(1600 / w); await sleep(1000); }
     await measure();
   }
+  return { screen, onMap };
+}
+
+const mouseOn = map => (type, p, extra = {}) => map.send('Input.dispatchMouseEvent', { type, ...p, ...extra });
+const LEFT = { button: 'left', clickCount: 1 };
+// The name at the top of the selected token's menu.
+const menuName = map => map.evaluate(`(() => { let p = document.querySelector('[data-testid=edit-name-button]'); while (p && !p.innerText.trim()) p = p.parentElement; return p?.innerText.trim().split('\\n')[0].replace(/\\*$/, '') ?? ''; })()`);
+
+async function dragTo(map, chosen, spots, tokens, square) {
+  const read = () => map.evaluate(readMap(chosen[0].ownerId));
+  lastSpots = { scale: square / 10, chosen, spots: chosen.map(s => tokens[s.id]) };
+  await map.send('Page.bringToFront');
+  const mouse = mouseOn(map), left = LEFT;
+  const todo = chosen.map((s, i) => ({ s, to: spots[i] })).filter(({ s, to }) => !near(tokens[s.id], to));
+  const { screen, onMap } = await screenFor(map, todo.flatMap(({ s, to }) => [tokens[s.id], to]));
   let moved = 0;
   while (todo.length) {
     // Move one whose spot is free first, so two tokens never stack up.
@@ -554,7 +582,7 @@ async function dragTo(map, chosen, spots, tokens, square) {
     // Select it and check the name in its menu before dragging, so nobody else's token gets moved.
     await mouse('mouseMoved', from); await sleep(80);
     await mouse('mousePressed', from, left); await mouse('mouseReleased', from, left); await sleep(350);
-    const title = await map.evaluate(`(() => { let p = document.querySelector('[data-testid=edit-name-button]'); while (p && !p.innerText.trim()) p = p.parentElement; return p?.innerText.trim().split('\\n')[0].replace(/\\*$/, '') ?? ''; })()`);
+    const title = await menuName(map);
     if (title !== s.name) {
       // D&D Beyond sometimes puts two new tokens on one square. If the top one is also ours to move, move it first.
       const top = todo.find(o => o.s.name === title && near(tokens[o.s.id], tokens[s.id]) && free(o));
@@ -630,6 +658,120 @@ async function formUp(words) {
     const moved = await dragTo(map, chosen, spots, tokens, square);
     console.log(`  in formation: ${chosen.length} skeletons, ${layout ? `"${layoutName}"` : `rows of ${perRow}`} (${moved} moved)`);
   } finally { map.close(); }
+}
+
+// --- Conditions and rings ---------------------------------------------------------
+// D&D Beyond can't store conditions on Extras, so they live here: { conditions: { A1: ['prone'] }, rings: { A1: 'yellow' } }.
+// rings are the ring colors this program put on the map, so it never takes off one the user set by hand.
+const condFile = new URL('./conditions.json', import.meta.url);
+function loadConditions(army) {
+  const saved = fs.existsSync(condFile) ? JSON.parse(fs.readFileSync(condFile, 'utf8')) : {};
+  const names = new Set(army.map(s => s.name));
+  const keep = o => Object.fromEntries(Object.entries(o ?? {}).filter(([n]) => names.has(n)));
+  return { conditions: keep(saved.conditions), rings: keep(saved.rings) };
+}
+const saveConditions = state => fs.writeFileSync(condFile, JSON.stringify(state, null, 1) + '\n');
+
+// Puts one ring on a token, or takes it off (color null). Checks the name in its menu first.
+async function setRing(map, s, at, color) {
+  const mouse = mouseOn(map);
+  for (let i = 0; i < 3 && await menuName(map) !== s.name; i++) {
+    await mouse('mouseMoved', at); await sleep(80);
+    await mouse('mousePressed', at, LEFT); await mouse('mouseReleased', at, LEFT); await sleep(600);
+  }
+  // Don't say what was selected instead: it could be something the DM hid.
+  if (await menuName(map) !== s.name) throw new Error('could not select it');
+  const label = color ? `Add a ${color} ring to the token` : 'Remove the color ring from the token';
+  const p = await map.evaluate(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    [...document.querySelectorAll('button,[role=button]')].find(b => (b.getAttribute('aria-label') || b.innerText || '').trim() === 'Ring')?.click();
+    for (let i = 0; i < 20; i++) {
+      const b = [...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(label)});
+      if (b) { const q = b.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 }; }
+      await wait(100);
+    }
+  })()`);
+  if (!p) throw new Error('could not open its Ring menu');
+  await mouse('mouseMoved', p); await sleep(80);
+  await mouse('mousePressed', p, LEFT); await mouse('mouseReleased', p, LEFT); await sleep(300);
+  for (const type of ['keyDown', 'keyUp']) await map.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+}
+
+// Makes the rings on the map match the conditions and HP. Returns the state with the rings it set.
+async function syncRings(army, state, say = false) {
+  let map;
+  try { map = await findMap(); } catch {
+    console.log("  conditions saved; the map isn't open, so rings weren't changed (type rings later)");
+    return state;
+  }
+  const rings = { ...state.rings }, done = [], failed = [];
+  try {
+    const read = () => map.evaluate(readMap(army[0].ownerId));
+    const { tokens, rings: now } = await read();
+    const placed = army.filter(s => tokens[s.id]);
+    const plan = ringPlan(army.map(s => ({ name: s.name, dead: hp(s) === 0 })), state, Object.fromEntries(placed.map(s => [s.name, now[s.id]])));
+    const missing = army.filter(s => !tokens[s.id] && (hp(s) === 0 || state.conditions[s.name]?.length)).map(s => s.name);
+    if (missing.length) console.log(`  not on the map: ${missing.join(' ')}`);
+    if (!plan.length) { if (say) console.log('  the rings already match'); return state; }
+    const byName = new Map(army.map(s => [s.name, s]));
+    await map.send('Page.bringToFront');
+    const { screen } = await screenFor(map, plan.map(c => tokens[byName.get(c.name).id]));
+    for (const { name, color } of plan) {
+      const s = byName.get(name);
+      try {
+        await setRing(map, s, screen(tokens[s.id]), color);
+        let ok = false;
+        for (let i = 0; i < 10 && !ok; i++) { await sleep(150); ok = ((await read()).rings[s.id] ?? null) === color; }
+        if (!ok) throw new Error('the ring did not change');
+        if (color) rings[name] = color; else delete rings[name];
+        done.push(`${name} ${color ?? 'no ring'}`);
+        console.log(`  ring: ${name} ${color ?? 'off'}`);
+      } catch (e) { failed.push(`${name} (${e.message})`); }
+    }
+  } finally { map.close(); }
+  const after = { ...state, rings };
+  saveConditions(after);
+  if (failed.length) console.log(`  rings not changed: ${failed.join(', ')}; type rings to try again`);
+  return after;
+}
+
+function listConditions(state) {
+  const by = {};
+  for (const [name, conds] of Object.entries(state.conditions)) for (const c of conds) (by[c] ??= []).push(name);
+  const names = Object.keys(by);
+  if (!names.length) return console.log('  nobody has a condition');
+  const order = n => sortArmy(n.map(name => ({ name }))).map(s => s.name).join(' ');
+  for (const c of names.sort()) console.log(`  ${c}: ${order(by[c])}`);
+}
+
+async function cond(words) {
+  const parsed = parseCond(words);
+  const army = await loadArmy();
+  let state = loadConditions(army);
+  if (!parsed) return listConditions(state);
+  const chosen = pick(army, expand(parsed.who)).filter(s => parsed.off || hp(s) > 0);
+  if (!chosen.length) throw new Error('those are already destroyed');
+  const names = chosen.map(s => s.name);
+  state = parsed.off ? clearCond(state, names, parsed.cond) : addCond(state, names, parsed.cond);
+  saveConditions(state);
+  if (parsed.off) console.log(`  cleared ${parsed.cond ?? 'all conditions'} from ${names.join(' ')}`);
+  else console.log(`  ${parsed.cond}: ${names.join(' ')}`);
+  await syncRings(army, state);
+}
+
+async function undo() {
+  if (!undoStack.length) throw new Error('nothing to undo');
+  const { skeletons, conditions, self } = undoStack.at(-1);
+  await saveHp(skeletons);
+  if (self) await setSelfHp(self);
+  undoStack.pop();
+  const army = await loadArmy();
+  let state = loadConditions(army);
+  for (const [name, conds] of Object.entries(conditions)) state = conds.reduce((st, c) => addCond(st, [name], c), clearCond(state, [name], null));
+  saveConditions(state);
+  console.log(`  restored ${skeletons.map(s => `${s.name} ${hp(s)}`).join('   ')}${self ? `; you ${self.hp}` : ''}`);
+  await syncRings(army, state);
+  return showArmy();
 }
 
 // --- Output -----------------------------------------------------------------
@@ -759,12 +901,9 @@ async function command(line) {
   if (cmd === 'move') return move(args);
   if (cmd === 'guard') return guard(args);
   if (cmd === 'hurt' || cmd === 'heal') return changeHp(args, cmd === 'hurt' ? hurt : heal);
-  if (cmd === 'undo') {
-    if (!undoStack.length) throw new Error('nothing to undo');
-    await saveHp(undoStack.at(-1));
-    console.log(`  restored ${undoStack.pop().map(s => `${s.name} ${hp(s)}`).join('   ')}`);
-    return showArmy();
-  }
+  if (cmd === 'undo') return undo();
+  if (cmd === 'cond') return cond(args);
+  if (cmd === 'rings') { const army = await loadArmy(); return void await syncRings(army, loadConditions(army), true); }
   if (cmd === 'q') { running = false; await polling; process.exit(0); }
   console.log(HELP);
 }
