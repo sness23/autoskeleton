@@ -24,33 +24,48 @@ So far this has been the user trying things out, hosting the session from their 
 
 | | |
 |---|---|
-| AC | 12; 15 with Mage Armor; 20 with Mage Armor and Shield |
+| AC | 13; 16 with Mage Armor; 21 with Mage Armor and Shield (Cloak of Protection, attuned, since 2026-12-18) |
 | HP | 62 |
 | Spell slots | 4 / 3 / 3 / 3 / 2, all unused |
 | Spell save DC | 17 |
-| Magic items | none |
+| Magic items | Cloak of Protection: +1 AC and +1 to all saves |
 
 **Feats (changed 2026-12-18):** Alert (origin), Ability Score Improvement (+2 INT) at 4, Necromancy Adept (+1 INT) at 8: INT 20. War Caster was dropped, so there is no advantage on concentration saves. Necromancy Adept always prepares Inflict Wounds, Ray of Enfeeblement, Vampiric Touch, Blight and Raise Dead. Casting a necromancy spell from a slot, Animate Dead included, can spend up to 2 Hit Dice to heal the total plus the slot level. At level 12 there's another feat: War Caster or Resilient (CON) is the plan.
 
 **Armor:** War Caster doesn't give armor training, and a wizard can't cast in armor they aren't trained in. So Mage Armor, plus asking the DM for a **Cloak of Protection** (uncommon, +1 AC and saves): AC 16, or 21 with Shield. Bracers of Defense (rare, +2) also work with Mage Armor. Elven Chain (rare) trains you to wear it and gives 16, but replaces Mage Armor.
 
-**Prepared spells (2026-12-18), 15 of 15.** The sheet lets you tick more than 15, but the rules don't.
+**Prepared spells (2026-12-20), 15 of 15,** chosen for the next campaign: horror, probably undead, somewhere cold. The sheet lets you tick more than 15, but the rules don't.
 
 | Level | Spells |
 |---|---|
-| 1 | False Life, Mage Armor, Magic Missile, Shield |
+| 1 | Mage Armor, Magic Missile, Shield |
 | 2 | Misty Step, Nystul's Magic Aura, Wither and Bloom |
-| 3 | Counterspell, Summon Undead |
-| 4 | Dimension Door |
-| 5 | Alustriel's Mooncloak, Bigby's Hand, Spirit Lantern, Steel Wind Strike, Wall of Force |
+| 3 | Counterspell, Fireball, Protection from Energy, Summon Undead |
+| 4 | Wall of Fire |
+| 5 | Alustriel's Mooncloak, Dawn, Spirit Lantern, Wall of Force |
 
-Always prepared too: Animate Dead, plus Necromancy Adept's five. Fireball and Hypnotic Pattern are in the book but not prepared. The `mage` and `shield` commands need those spells prepared.
+Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and `shield` commands need those spells prepared.
 
-- Concentration: Wall of Force, Bigby's Hand, Summon Undead, Alustriel's Mooncloak. Only one at a time, and without War Caster there's no advantage on the save, so keep skeletons between Askeletor and the enemy.
+**Cantrips:** Fire Bolt, Create Bonfire (concentration; from Xanathar's), Mind Sliver, Mage Hand, Prestidigitation, plus Dancing Lights (drow) and Toll the Dead (necromancer).
+
+**Damage types against undead and cold:** Grave Power makes Askeletor's necrotic ignore resistance, but not immunity. Undead are nearly all immune to poison, and often can't be charmed or frightened, so Hypnotic Pattern and Hold Person are weak. Cold creatures resist cold. Backups: radiant (Dawn; Sunbeam at level 11), fire (Fire Bolt, Create Bonfire, Fireball, Wall of Fire), force (Magic Missile, Bigby's Hand), psychic (Mind Sliver). Ask the DM whether Grave Power covers the skeletons' Withering Strike necrotic.
+
+- Concentration: Wall of Force, Bigby's Hand, Wall of Fire, Summon Undead, Alustriel's Mooncloak, Create Bonfire. Only one at a time, and without War Caster there's no advantage on the save, so keep skeletons between Askeletor and the enemy.
 - Only two 5th-level slots, and they are also the best Animate Dead casts (7 skeletons each).
 
 **Combo: Nystul's Magic Aura + Spirit Lantern.** Spirit Lantern (5th, no concentration, 10 minutes) collects a soul fragment from each enemy that dies in its 60-foot dim light, up to 5. As a Bonus Action a fragment can do Drain Life (4d8+5 necrotic, CON save for half), Ward Ally (attacks against them have disadvantage), or Repair Undead (an undead heals 4d8+5). Nystul's Mask makes Askeletor or an ally count as undead, so Repair Undead can heal them. Ask the DM whether Undead Vitality then heals Askeletor too.
 - Cast Nystul's on the same creature every day for 30 days and it lasts until dispelled; then it needn't be prepared.
+
+**Healing yourself: Life Manipulation and Harvest Undead.** The sheet shows both as text only; using them changes nothing on it.
+- **Life Manipulation** (Necromancy Adept): casting a necromancy spell from a slot lets Askeletor roll up to 2 unused Hit Dice (d6) and heal the total plus the slot level. No action; self only; 0 dice means no heal. Averages with 2 dice: 10 at 3rd, 11 at 4th, 12 at 5th. 10 Hit Dice, all back on a Long Rest, so at most five full uses a day, and they're the short-rest healing too. Mark used Hit Dice in the sheet's Short Rest window.
+- Triggers: Animate Dead, Spirit Lantern, Summon Undead, Wither and Bloom, and the feat's Inflict Wounds, Ray of Enfeeblement, Vampiric Touch, Blight, Raise Dead. Not Toll the Dead (a cantrip uses no slot).
+- **Undead Vitality** (Necromancy Spellbook, level 3): the same trigger, a necromancy spell from a slot, heals one undead Askeletor can see within 60 feet for the slot level + wizard level: 12/13/14/15 at 2nd/3rd/4th/5th now, more each level. No action, no Hit Dice, no limit. It also works on the familiar or a Summon Undead spirit. Heal the most hurt skeleton; by hand that's `heal A3 15` today.
+- **The free Animate Dead** (Undead Thralls, once per Long Rest) uses no slot, so it triggers neither Life Manipulation nor Undead Vitality. Undead Thralls' +1 level doesn't raise the heal either: it uses the slot actually spent.
+- If Nystul's makes Askeletor count as undead, Undead Vitality might heal Askeletor too. Try it.
+- **Additional Spells** (Necromancy Adept): with slots of each level, that level's spell is always prepared: Inflict Wounds (1st), Ray of Enfeeblement (2nd), Vampiric Touch (3rd), Blight (4th), Raise Dead (5th), all five now. They don't count toward the 15, can't be unprepared, needn't be in the spellbook, and use normal slots (they can be upcast). All necromancy, so they trigger Life Manipulation and Undead Vitality. Raise Dead uses up a 500 gp diamond. Inflict Wounds is a cleric spell, so Grave Power ("Wizard spells") may not let it ignore necrotic resistance; Blight, Vampiric Touch and Ray of Enfeeblement are on the wizard list.
+- Necromancy Savant adds one free necromancy spell to the book with each new spell level: at level 11 (6th level), Create Undead or Circle of Death.
+- **Harvest Undead** (Necromancer): right after Askeletor becomes Bloodied (31 HP or less) without dropping to 0, a Reaction reduces one visible controlled undead to 0 HP and heals 10 (wizard level). No Hit Dice, no use limit, but it takes the Reaction Shield and Counterspell need.
+- Planned `skel.mjs` commands: `harvest A7`, and `cast 5` for Life Manipulation plus Undead Vitality on the most hurt skeleton within 60 feet.
 - The downside: things that target undead, like Turn Undead or a paladin's smite bonus, now affect the masked creature. Tell the party.
 
 **Rituals:** Ritual Adept casts any ritual in the spellbook without preparing it and without a slot; it takes 10 minutes longer. Nine in the book (checked 2026-12-18):
