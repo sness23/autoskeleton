@@ -404,7 +404,32 @@ async function resolve(army, words) {
 
 // The newest visible circle drawn on the map. Never returns anything hidden by the DM.
 const readCircle = `(() => {
-  const st = window.__stores?.find(s => { const x = s.getState(); return x && 'game' in x && 'client' in x; })?.getState();
+  const isMap = s => { const x = s?.getState?.(); return x && typeof x === 'object' && 'game' in x && 'client' in x; };
+  if (!isMap(window.__skelMapStore)) {
+    // The map's store sits somewhere in React's props and hooks.
+    const root = document.querySelector('[data-testid=select-tool]');
+    let f = root?.[Object.keys(root).find(k => k.startsWith('__reactFiber'))];
+    if (!f) throw new Error('no map showing; is your DM hosting a session?');
+    while (f.return) f = f.return;
+    const seen = new Set(), stack = [f.stateNode?.current ?? f];
+    let found = null;
+    const look = (v, depth) => {
+      if (found || !v || (typeof v !== 'object' && typeof v !== 'function') || v instanceof Node || v.stateNode || v.containerInfo || seen.has(v) || depth > 5) return;
+      seen.add(v);
+      if (typeof v.getState === 'function' && typeof v.subscribe === 'function') { if (isMap(v)) found = v; return; }
+      if (typeof v === 'function') return;
+      for (const k of Object.keys(v).slice(0, 300)) if (k !== 'scenarios') try { look(v[k], depth + 1); } catch {}
+    };
+    while (stack.length && !found) {
+      const x = stack.pop();
+      for (let h = x.memoizedState; h && typeof h === 'object' && 'next' in h; h = h.next) look(h.memoizedState, 0);
+      look(x.memoizedProps, 0);
+      if (x.sibling) stack.push(x.sibling);
+      if (x.child) stack.push(x.child);
+    }
+    window.__skelMapStore = found;
+  }
+  const st = window.__skelMapStore?.getState();
   const o = st?.game?.overlays;
   if (!o) throw new Error("cannot read the map's drawings");
   const all = o.entities ?? o;
@@ -718,9 +743,21 @@ function loadConditions(army) {
 }
 const saveConditions = state => fs.writeFileSync(condFile, JSON.stringify(state, null, 1) + '\n');
 
+// A token's menu stays open after Escape and can cover the next token. Clicking an empty bit of map closes it.
+async function closeMenu(map) {
+  const mouse = mouseOn(map);
+  for (let i = 0; i < 3 && await menuName(map); i++) {
+    const p = await map.evaluate(`(() => { for (let y = 120 + ${i} * 40; y < 500; y += 20) for (const x of [innerWidth / 2, innerWidth * 0.3, innerWidth * 0.7]) if (document.elementFromPoint(x, y)?.tagName === 'CANVAS') return { x, y }; })()`);
+    if (!p) return;
+    await mouse('mouseMoved', p); await sleep(80);
+    await mouse('mousePressed', p, LEFT); await mouse('mouseReleased', p, LEFT); await sleep(400);
+  }
+}
+
 // Puts one ring on a token, or takes it off (color null). Checks the name in its menu first.
 async function setRing(map, s, at, color) {
   const mouse = mouseOn(map);
+  if (await menuName(map) !== s.name) await closeMenu(map);
   for (let i = 0; i < 3 && await menuName(map) !== s.name; i++) {
     await mouse('mouseMoved', at); await sleep(80);
     await mouse('mousePressed', at, LEFT); await mouse('mouseReleased', at, LEFT); await sleep(600);
@@ -740,7 +777,7 @@ async function setRing(map, s, at, color) {
   if (!p) throw new Error('could not open its Ring menu');
   await mouse('mouseMoved', p); await sleep(80);
   await mouse('mousePressed', p, LEFT); await mouse('mouseReleased', p, LEFT); await sleep(300);
-  for (const type of ['keyDown', 'keyUp']) await map.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await closeMenu(map);
 }
 
 // Makes the rings on the map match the conditions and HP. Returns the state with the rings it set.
@@ -761,6 +798,7 @@ async function syncRings(army, state, say = false) {
     if (!plan.length) { if (say) console.log('  the rings already match'); return state; }
     const byName = new Map(army.map(s => [s.name, s]));
     await map.send('Page.bringToFront');
+    await closeMenu(map);
     const { screen } = await screenFor(map, plan.map(c => tokens[byName.get(c.name).id]));
     for (const { name, color } of plan) {
       const s = byName.get(name);
