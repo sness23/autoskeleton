@@ -53,6 +53,7 @@ echo q > /path/in/scratchpad/in
 | Save or restore an arrangement | `form save NAME`, `form NAME` in `skel.mjs` (`form keep` is the squads inside Old Owl Well) |
 | Take tokens off the map | `python3 helper.py unmap E9 E10` |
 | Delete from the sheet | `python3 helper.py remove E9 E10` (after `unmap`) |
+| Swap prepared spells after a long rest | `build` lists them, `build NAME`, `build save NAME` in `skel.mjs` |
 | See prepared spells | `python3 helper.py spells` |
 | Move them to exact squares | `python3 helper.py grid FILE`, then `python3 helper.py place C2=2,-10 C5=2,-1` |
 | Look at a tab | `python3 helper.py shot sheet FILE` or `shot map FILE` |

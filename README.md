@@ -55,6 +55,16 @@ shield 2        use a 2nd-level slot instead (works for mage too)
 
 Your AC and slots change on the sheet right away. `off` doesn't give the slot back; if you cast by mistake, click the slot box on the Spells tab. Casting this way doesn't appear in the Game Log, so tell the DM.
 
+### Spell builds
+
+```
+build              list your saved spell builds, and which one is prepared now
+build trap         prepare that build's spells on the sheet, after a long rest
+build save trap    remember what's prepared on the sheet now, under a name
+```
+
+It comes with six: `army`, `poison`, `trap`, `bigby`, `healer` and `blast`. To change one, tick the spells you want on the sheet and `build save` it under the same name. Builds are kept in `builds.json`. Cantrips and always-prepared spells stay as they are. Keep only one sheet tab open: if the page doesn't match what D&D Beyond saved, `build` stops and asks you to reload.
+
 ### Maps VTT
 
 `map A` (or `map all`, `map B1-B5`) puts skeletons on the campaign map as named tokens. It skips destroyed ones and any already there. Your DM has to be hosting a session. Keep the map open in a second Chrome on `--remote-debugging-port=9223` (with its own `--user-data-dir`), so the sheet stays in view in the first one. If there's no map there, the program looks in the sheet's browser. Everyone in the session sees the tokens. New ones line up in a row from the middle of the map.

@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
 import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, guardSpots, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
 import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
+import { isBuildName, preparedNames, planBuild, matchBuild } from './builds.mjs';
 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
@@ -41,6 +42,9 @@ const HELP = `commands:
   shield             cast Shield: uses a 1st-level slot, AC +5
   mage off           take the bonus off when it ends (or: shield off)
   shield 2           use a 2nd-level slot instead (works for mage too)
+  build              list your saved spell builds, and which one is prepared now
+  build trap         prepare that build's spells on the sheet, after a long rest
+  build save trap    remember what's prepared on the sheet now, under a name
   map A     put squad A on the Maps VTT (same targets as hurt); skips any already there
   form all 5         line them up in rows of 5 on the map, starting from the first one
   form save keep     remember where everyone is now, under a name; form keep puts them back
@@ -237,6 +241,66 @@ async function acSpell(key, arg) {
   if (key === 'shield') shieldUp = !off;
   console.log(`  ${spell.name} ${off ? 'off' : 'cast'}: AC ${now.ac}${off ? '' : `, ${now.max[level - 1] - now.used[level - 1]} of ${now.max[level - 1]} level ${level} slots left`}`);
   if (!off && key === 'shield') console.log('  It ends at the start of your next turn: shield off');
+}
+
+// --- Spell builds ---------------------------------------------------------------
+const buildFile = new URL('./builds.json', import.meta.url);
+const loadBuilds = () => fs.existsSync(buildFile) ? JSON.parse(fs.readFileSync(buildFile, 'utf8')) : {};
+const saveBuilds = builds => fs.writeFileSync(buildFile, `{\n${Object.entries(builds).map(([name, spells]) => ` ${JSON.stringify(name)}: [${spells.map(s => JSON.stringify(s)).join(', ')}]`).join(',\n')}\n}\n`);
+
+// The spellbook as D&D Beyond saved it. stale means the open sheet shows something else, e.g. after a change in another tab.
+const readBook = () => tab.evaluate(`(async () => { ${API} ${STORE}
+  const { data: d } = await api('character/' + characterId);
+  const book = d.classSpells.flatMap(c => c.spells.map(s => ({ name: s.definition.name, level: s.definition.level, prepared: s.prepared, always: s.alwaysPrepared,
+    spellId: s.definition.id, id: s.id, entityTypeId: s.entityTypeId, characterClassId: c.characterClassId })));
+  const ticked = groups => groups.flatMap(c => c.spells).filter(s => s.prepared).map(s => s.id).sort().join();
+  const wizard = d.classes[0];
+  return { book, limit: wizard.definition.spellRules.levelPreparedSpellMaxes[wizard.level], stale: ticked(d.classSpells) !== ticked(store.getState().character.classSpells) };
+})()`);
+
+async function build(words) {
+  const [first, second] = words.map(w => w.toLowerCase());
+  const saving = first === 'save', name = saving ? second : first;
+  const builds = loadBuilds();
+  if (saving && !isBuildName(name)) throw new Error('give it a name of 3 or more letters, like: build save trap');
+  if (!saving && name && !Object.hasOwn(builds, name)) throw new Error(`no build called ${name}; you have: ${Object.keys(builds).join(' ') || 'none yet'}`);
+  let { book, limit, stale } = await readBook();
+  if (stale) throw new Error('the sheet is out of date; close any other sheet tabs, reload it and try again');
+
+  if (!name) {
+    const now = matchBuild(builds, book);
+    for (const [n, spells] of Object.entries(builds)) console.log(`  ${n}${n === now ? '  <- prepared now' : ''}\n    ${spells.join(', ')}`);
+    if (!now) console.log("  what's prepared now isn't a saved build; to keep it: build save NAME");
+    return;
+  }
+  if (saving) {
+    const spells = preparedNames(book);
+    planBuild(spells, book, limit); // refuses more than the limit
+    const verb = Object.hasOwn(builds, name) ? 'replaced' : 'saved';
+    saveBuilds({ ...builds, [name]: spells });
+    return console.log(`  ${verb} "${name}" with ${spells.length} spells; build ${name} prepares them`);
+  }
+
+  let { off, on } = planBuild(builds[name], book, limit);
+  if (!off.length && !on.length) return console.log(`  ${name} is already prepared`);
+  const list = spells => spells.map(s => s.name).join(', ');
+  if (off.length) console.log(`  off: ${list(off)}`);
+  if (on.length) console.log(`  on:  ${list(on)}`);
+  const changes = [...off.map(s => [s, false]), ...on.map(s => [s, true])].map(([s, prepared]) =>
+    ({ spellId: s.spellId, characterClassId: s.characterClassId, entityTypeId: s.entityTypeId, id: s.id, prepared }));
+  // The pauses are here because Chrome slows down timers in a page that isn't in view.
+  for (const change of changes) {
+    await tab.evaluate(`(() => { ${STORE} send('SPELL_PREPARED_SET', ${JSON.stringify(change)}); })()`);
+    await sleep(150);
+  }
+  // The page changes before D&D Beyond has saved, so ask D&D Beyond.
+  for (let i = 0; i < 10 && off.length + on.length; i++) {
+    await sleep(1000);
+    ({ book } = await readBook());
+    ({ off, on } = planBuild(builds[name], book, limit));
+  }
+  if (off.length + on.length) throw new Error(`D&D Beyond didn't save everything.${off.length ? ` Still prepared: ${list(off)}.` : ''}${on.length ? ` Not prepared: ${list(on)}.` : ''} Reload the sheet and try again`);
+  console.log(`  ${preparedNames(book).length} of ${limit} prepared, build ${name}`);
 }
 
 // --- Saving throws --------------------------------------------------------------
@@ -696,6 +760,7 @@ async function command(line) {
     return showSave();
   }
   if (Object.hasOwn(AC_SPELLS, cmd)) return acSpell(cmd, arg);
+  if (cmd === 'build') return build(args);
   if (cmd === 'hp') return showArmy();
   if (cmd === 'map') return placeOnMap(args);
   if (cmd === 'form') return formUp(args);

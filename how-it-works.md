@@ -107,6 +107,8 @@ After a save, D&D Beyond sends a `character-sheet/character-update/fulfilled` me
 
 **Mage Armor and Shield (`mage`, `shield`):** `STORE` finds the sheet's Redux store through React, then sends the same actions as the sheet's own buttons, so the page updates live and saves by itself. `character.SPELL_LEVEL_SPELL_SLOTS_SET` with `{ level1: 2 }` sets how many slots are used. `character.VALUE_SET` with `typeId` 3 is AC's "Additional Misc Bonus"; its note (`Mage Armor + Shield`) is how the program knows which spells are on, and null clears it. Each action needs `meta.commit.type` (the same name plus `_COMMIT`). The number of slots you have comes from the class's `spellRules.levelSpellSlots`, because `spellSlots[].available` is always 0.
 
+**Spell builds (`build`):** the same `STORE` route. `character.SPELL_PREPARED_SET` takes `{ spellId, characterClassId, entityTypeId, id, prepared }`: `spellId` is the spell's `definition.id`, `id` and `entityTypeId` are the spellbook entry's own, and `characterClassId` is on its `classSpells` group. The page changes before the save finishes, and doesn't hear about changes made elsewhere, so `readBook` reads the saved character from the character service and compares the two. The limit is the class's `spellRules.levelPreparedSpellMaxes`; the page doesn't enforce it. Pause between changes from Node, not with timers in the page: Chrome slows those down in a hidden tab, and a swap timed out halfway.
+
 ## 6. Maps tokens
 
 `map` and `form` work in the `dndbeyond.com/games/<campaign id>` tab, looked for on port 9223 and then 9222, which only shows a map while the DM is hosting.
