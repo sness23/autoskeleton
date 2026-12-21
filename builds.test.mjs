@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { isBuildName, preparedNames, planBuild, matchBuild } from './builds.mjs';
+import { isBuildName, parseBuild, preparedNames, planBuild, matchBuild, swapBuild } from './builds.mjs';
 
 const spell = (name, prepared = false, more = {}) => ({ name, level: 1, prepared, always: false, ...more });
 const book = [spell('Shield', true), spell('Web', true), spell('Dawn'), spell('Syluné’s Viper'),
@@ -35,4 +35,37 @@ test('each shipped build has 15 different spells, the shared four among them', (
     assert.equal(new Set(builds[name]).size, 15, name);
     for (const s of ['Mage Armor', 'Shield', 'Misty Step', 'Counterspell']) assert.ok(builds[name].includes(s), `${name}: ${s}`);
   }
+});
+test('extra words are refused, so build trap save cannot swap by mistake', () => {
+  assert.deepEqual(parseBuild(['Trap']), { saving: false, name: 'trap' });
+  assert.deepEqual(parseBuild(['save', 'trap']), { saving: true, name: 'trap' });
+  assert.deepEqual(parseBuild([]), { saving: false, name: undefined });
+  assert.throws(() => parseBuild(['trap', 'save']), /to save.*build save trap/);
+  assert.throws(() => parseBuild(['save']), /build save trap/);
+  assert.throws(() => parseBuild(['save', 'trap', 'now']), /too many words/);
+});
+
+// Stands in for D&D Beyond: failSend is the number of changes that get through, failReads how many reads fail first.
+function fakeSite({ failSend = Infinity, failReads = 0 } = {}) {
+  const saved = [spell('Shield', true), spell('Web', true), spell('Dawn'), spell('Fly')];
+  let sent = 0, reads = 0;
+  return { saved, count: () => reads, wait: async () => {},
+    send: async (s, prepared) => { if (sent++ >= failSend) throw new Error('tab closed'); saved.find(x => x.name === s.name).prepared = prepared; },
+    read: async () => { if (reads++ < failReads) throw new Error('D&D Beyond said 429'); return { book: structuredClone(saved), limit: 15 }; } };
+}
+const swap = site => swapBuild(['Dawn', 'Fly'], planBuild(['Dawn', 'Fly'], site.saved, 15), site);
+
+test('a swap ends with exactly the build', async () => {
+  const site = fakeSite();
+  assert.deepEqual(preparedNames(await swap(site)), ['Dawn', 'Fly']);
+  assert.equal(site.count(), 1);
+});
+test('one failed read does not spoil a swap that worked', async () =>
+  assert.deepEqual(preparedNames(await swap(fakeSite({ failReads: 1 }))), ['Dawn', 'Fly']));
+test('a swap that stops partway says which spells did not change', async () =>
+  assert.rejects(swap(fakeSite({ failSend: 1 })), /tab closed.*Still prepared: Web\. Not prepared: Dawn, Fly\..*again/));
+test('when nothing can be read back, it warns the sheet may be half changed', async () => {
+  const site = fakeSite({ failSend: 1, failReads: Infinity });
+  await assert.rejects(swap(site), /tab closed.*half changed.*again/);
+  assert.equal(site.count(), 3);
 });

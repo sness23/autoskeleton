@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
 import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, guardSpots, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
 import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
-import { isBuildName, preparedNames, planBuild, matchBuild } from './builds.mjs';
+import { parseBuild, preparedNames, planBuild, matchBuild, listSpells, swapBuild } from './builds.mjs';
 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
@@ -259,12 +259,10 @@ const readBook = () => tab.evaluate(`(async () => { ${API} ${STORE}
 })()`);
 
 async function build(words) {
-  const [first, second] = words.map(w => w.toLowerCase());
-  const saving = first === 'save', name = saving ? second : first;
+  const { saving, name } = parseBuild(words);
   const builds = loadBuilds();
-  if (saving && !isBuildName(name)) throw new Error('give it a name of 3 or more letters, like: build save trap');
   if (!saving && name && !Object.hasOwn(builds, name)) throw new Error(`no build called ${name}; you have: ${Object.keys(builds).join(' ') || 'none yet'}`);
-  let { book, limit, stale } = await readBook();
+  const { book, limit, stale } = await readBook();
   if (stale) throw new Error('the sheet is out of date; close any other sheet tabs, reload it and try again');
 
   if (!name) {
@@ -281,26 +279,20 @@ async function build(words) {
     return console.log(`  ${verb} "${name}" with ${spells.length} spells; build ${name} prepares them`);
   }
 
-  let { off, on } = planBuild(builds[name], book, limit);
-  if (!off.length && !on.length) return console.log(`  ${name} is already prepared`);
-  const list = spells => spells.map(s => s.name).join(', ');
-  if (off.length) console.log(`  off: ${list(off)}`);
-  if (on.length) console.log(`  on:  ${list(on)}`);
-  const changes = [...off.map(s => [s, false]), ...on.map(s => [s, true])].map(([s, prepared]) =>
-    ({ spellId: s.spellId, characterClassId: s.characterClassId, entityTypeId: s.entityTypeId, id: s.id, prepared }));
-  // The pauses are here because Chrome slows down timers in a page that isn't in view.
-  for (const change of changes) {
-    await tab.evaluate(`(() => { ${STORE} send('SPELL_PREPARED_SET', ${JSON.stringify(change)}); })()`);
-    await sleep(150);
-  }
-  // The page changes before D&D Beyond has saved, so ask D&D Beyond.
-  for (let i = 0; i < 10 && off.length + on.length; i++) {
-    await sleep(1000);
-    ({ book } = await readBook());
-    ({ off, on } = planBuild(builds[name], book, limit));
-  }
-  if (off.length + on.length) throw new Error(`D&D Beyond didn't save everything.${off.length ? ` Still prepared: ${list(off)}.` : ''}${on.length ? ` Not prepared: ${list(on)}.` : ''} Reload the sheet and try again`);
-  console.log(`  ${preparedNames(book).length} of ${limit} prepared, build ${name}`);
+  const plan = planBuild(builds[name], book, limit);
+  if (!plan.off.length && !plan.on.length) return console.log(`  ${name} is already prepared`);
+  if (plan.off.length) console.log(`  off: ${listSpells(plan.off)}`);
+  if (plan.on.length) console.log(`  on:  ${listSpells(plan.on)}`);
+  const now = await swapBuild(builds[name], plan, {
+    send: async (s, prepared) => {
+      const change = { spellId: s.spellId, characterClassId: s.characterClassId, entityTypeId: s.entityTypeId, id: s.id, prepared };
+      await tab.evaluate(`(() => { ${STORE} send('SPELL_PREPARED_SET', ${JSON.stringify(change)}); })()`);
+      await sleep(150); // here, because Chrome slows down timers in a page that isn't in view
+    },
+    read: readBook, // the page changes before D&D Beyond has saved, so ask D&D Beyond
+    wait: () => sleep(1000),
+  });
+  console.log(`  ${preparedNames(now).length} of ${limit} prepared, build ${name}`);
 }
 
 // --- Saving throws --------------------------------------------------------------

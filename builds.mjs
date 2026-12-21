@@ -2,6 +2,18 @@
 // A book is [{ name, level, prepared, always, ... }]. Cantrips and always-prepared spells are never changed.
 export const isBuildName = name => /^[a-z][a-z0-9]{2,}$/.test(name ?? '') && name !== 'save';
 
+export function parseBuild(words) {
+  const [first, second, ...more] = words.map(w => w.toLowerCase());
+  if (first !== 'save') {
+    if (second === 'save') throw new Error(`to save what's prepared now, type: build save ${first}`);
+    if (second) throw new Error('too many words; like: build trap');
+    return { saving: false, name: first };
+  }
+  if (more.length) throw new Error('too many words; like: build save trap');
+  if (!isBuildName(second)) throw new Error('give it a name of 3 or more letters, like: build save trap');
+  return { saving: true, name: second };
+}
+
 const key = name => name.toLowerCase().replaceAll('’', "'");
 const canPrepare = s => s.level > 0 && !s.always;
 
@@ -27,4 +39,29 @@ export function matchBuild(builds, book) {
   const list = names => [...new Set(names.map(key))].filter(n => !always.has(n)).sort().join('|');
   const now = list(preparedNames(book));
   return Object.keys(builds).find(name => list(builds[name]) === now) ?? null;
+}
+
+export const listSpells = spells => spells.map(s => s.name).join(', ');
+
+// Sends a plan's changes, then reads until D&D Beyond has saved them all. Returns the new book.
+// If anything goes wrong it says which spells didn't change. Running it again is safe: only differences are sent.
+export async function swapBuild(names, plan, { send, read, wait }) {
+  let left = null, book, stopped = '', failedReads = 0;
+  try {
+    for (const s of plan.off) await send(s, false);
+    for (const s of plan.on) await send(s, true);
+  } catch (e) { stopped = e.message; }
+  for (let i = 0; i < (stopped ? 3 : 10) && failedReads < 3; i++) {
+    await wait();
+    try {
+      const now = await read();
+      left = planBuild(names, now.book, now.limit);
+      book = now.book;
+    } catch (e) { failedReads++; stopped ||= e.message; continue; }
+    if (!left.off.length && !left.on.length) return book;
+  }
+  const again = 'Reload the sheet and type the same build again';
+  const why = stopped ? ` (${stopped})` : '';
+  if (!left) throw new Error(`lost touch with D&D Beyond${why}, so your spells may be half changed. ${again}`);
+  throw new Error(`not everything changed${why}.${left.off.length ? ` Still prepared: ${listSpells(left.off)}.` : ''}${left.on.length ? ` Not prepared: ${listSpells(left.on)}.` : ''} ${again}`);
 }
