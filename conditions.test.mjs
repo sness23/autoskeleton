@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ringFor, parseCond, addCond, clearCond, clearDead, attackGroups, autoFails, ringPlan, inCircle } from './conditions.mjs';
+import { ringFor, parseCond, addCond, clearCond, clearDead, attackGroups, autoFails, ringPlan, inCircle, restoreConds } from './conditions.mjs';
 
 test('the worst condition picks the ring', () => {
   assert.equal(ringFor(['prone', 'stunned'], false), 'grey');
@@ -52,4 +52,11 @@ test('rings change only where needed, and never a hand-set one', () => {
 test('inside a circle means the center is inside', () => {
   assert.equal(inCircle({ x: 3, y: 4 }, { x: 0, y: 0, r: 5 }), true);
   assert.equal(inCircle({ x: 3, y: 4.01 }, { x: 0, y: 0, r: 5 }), false);
+});
+test('undo puts back the conditions a skeleton lost when it died', () => {
+  let s = { conditions: { A1: ['prone'], A2: ['blinded'] }, rings: {} };
+  const saved = { A1: ['prone'], A3: [] };
+  s = clearDead(s, ['A1']);
+  s = addCond(s, ['A3'], 'charmed');
+  assert.deepEqual(restoreConds(s, saved).conditions, { A1: ['prone'], A2: ['blinded'] });
 });

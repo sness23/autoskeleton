@@ -87,3 +87,7 @@ export function ringPlan(skeletons, state, onMap) {
 }
 
 export const inCircle = (p, c) => Math.hypot(p.x - c.x, p.y - c.y) <= c.r;
+
+// saved is { A1: ['prone'], A3: [] }: each skeleton's conditions as they were.
+export const restoreConds = (state, saved) => Object.entries(saved).reduce(
+  (st, [name, conds]) => conds.reduce((s2, c) => addCond(s2, [name], c), clearCond(st, [name], null)), state);

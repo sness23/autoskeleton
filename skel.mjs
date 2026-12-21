@@ -11,7 +11,7 @@ import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, guardS
 import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
 import { parseBuild, preparedNames, planBuild, matchBuild, listSpells, swapBuild } from './builds.mjs';
 import { bloodied, hitDiceToRoll, heals, vitalityTarget } from './healing.mjs';
-import { CONDITIONS, DISADVANTAGE, parseCond, addCond, clearCond, clearDead, attackGroups, autoFails, ringPlan, inCircle } from './conditions.mjs';
+import { CONDITIONS, DISADVANTAGE, parseCond, addCond, clearCond, clearDead, attackGroups, autoFails, ringPlan, inCircle, restoreConds } from './conditions.mjs';
 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
@@ -789,7 +789,11 @@ async function cond(words) {
   if (!parsed) return listConditions(state);
   const chosen = (await resolve(army, parsed.who)).filter(s => parsed.off || hp(s) > 0);
   if (!chosen.length) throw new Error('those are already destroyed');
-  const names = chosen.map(s => s.name);
+  let names = chosen.map(s => s.name);
+  if (parsed.off) {
+    names = names.filter(n => parsed.cond ? state.conditions[n]?.includes(parsed.cond) : state.conditions[n]?.length);
+    if (!names.length) return console.log(`  nobody there has ${parsed.cond ?? 'a condition'}`);
+  }
   state = parsed.off ? clearCond(state, names, parsed.cond) : addCond(state, names, parsed.cond);
   saveConditions(state);
   if (parsed.off) console.log(`  cleared ${parsed.cond ?? 'all conditions'} from ${names.join(' ')}`);
@@ -903,8 +907,7 @@ async function undo() {
   if (self) await setSelfHp(self);
   undoStack.pop();
   const army = await loadArmy();
-  let state = loadConditions(army);
-  for (const [name, conds] of Object.entries(conditions)) state = conds.reduce((st, c) => addCond(st, [name], c), clearCond(state, [name], null));
+  const state = restoreConds(loadConditions(army), conditions);
   saveConditions(state);
   console.log(`  restored ${skeletons.map(s => `${s.name} ${hp(s)}`).join('   ')}${self ? `; you ${self.hp}` : ''}`);
   await syncRings(army, state);
