@@ -10,6 +10,7 @@ import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from
 import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, guardSpots, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
 import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
 import { parseBuild, preparedNames, planBuild, matchBuild, listSpells, swapBuild } from './builds.mjs';
+import { bloodied, hitDiceToRoll, heals, vitalityTarget } from './healing.mjs';
 import { CONDITIONS, DISADVANTAGE, parseCond, addCond, clearCond, clearDead, attackGroups, autoFails, ringPlan, inCircle } from './conditions.mjs';
 
 const { values: opt } = parseArgs({ options: {
@@ -313,29 +314,29 @@ async function build(words) {
 
 // --- Saving throws --------------------------------------------------------------
 let lastSave = null;   // { rolls, passed, failed }; passed and failed are missing until the DC is known
-let thrown = null;     // { n, dice } while waiting for the dice tray
+let thrown = null;     // { n, die, dice } while waiting for the dice tray
 
-// Loads n d20s in the sheet's dice tray and throws them once. Uses the tray's own "rolling to" setting.
-const THROW = n => `(async () => {
+// Loads n dice (d20 or d6) in the sheet's dice tray and throws them once. Uses the tray's own "rolling to" setting.
+const THROW = (n, die) => `(async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const el = id => document.querySelector('[data-testid="' + id + '"]');
   if (!el('d20')) document.querySelector('.dice-rolling-panel > button')?.click();
   for (let i = 0; i < 30 && !el('d20'); i++) await wait(100);
   if (!el('d20')) return 'cannot open the dice tray on the sheet';
   if (!el('diceClearButton').disabled) { el('diceClearButton').click(); await wait(300); }
-  for (let i = 0; i < ${n}; i++) { el('d20').click(); await wait(15); }
+  for (let i = 0; i < ${n}; i++) { el('${die}').click(); await wait(15); }
   await wait(300);
-  if (el('d20').dataset.quantity !== '${n}') { el('diceClearButton').click(); return 'the dice tray did not take ${n} dice'; }
+  if (el('${die}').dataset.quantity !== '${n}') { el('diceClearButton').click(); return 'the dice tray did not take ${n} dice'; }
   el('diceRollButton').click();
 })()`;
 const MOST_DICE = 48; // in one throw; tested up to this
 
-async function throwD20s(count) {
+async function throwDice(count, die = 'd20') {
   const dice = [];
   await tab.send('Page.bringToFront');
   while (dice.length < count) {
-    thrown = { n: Math.min(MOST_DICE, count - dice.length), dice: null };
-    const problem = await tab.evaluate(THROW(thrown.n));
+    thrown = { n: Math.min(MOST_DICE, count - dice.length), die, dice: null };
+    const problem = await tab.evaluate(THROW(thrown.n, die));
     if (problem) { thrown = null; throw new Error(problem); }
     for (let i = 0; i < 120 && !thrown.dice; i++) await sleep(250);
     const got = thrown.dice;
@@ -369,7 +370,7 @@ async function rollSave(words) {
   const auto = new Set(autoFails(who.map(s => s.name), loadConditions(army), ability));
   const rollers = who.filter(s => !auto.has(s.name));
   console.log(`  ${ability.toUpperCase()} save ${bonus < 0 ? bonus : '+' + bonus}${dc === null ? '' : `, DC ${dc}`}${mode ? `, ${mode === 'adv' ? 'advantage' : 'disadvantage'}` : ''}: throwing for ${rollers.length}${auto.size ? `, ${auto.size} fail without rolling` : ''}...`);
-  const rolls = rollers.length ? rollSaves(rollers, await throwD20s(rollers.length * (mode ? 2 : 1)), bonus, mode) : [];
+  const rolls = rollers.length ? rollSaves(rollers, await throwDice(rollers.length * (mode ? 2 : 1)), bonus, mode) : [];
   for (const name of auto) rolls.push({ name, die: null, total: -Infinity, auto: true });
   lastSave = { rolls, ...(dc === null ? {} : splitSaves(rolls, dc)) };
   showSave();
@@ -796,6 +797,105 @@ async function cond(words) {
   await syncRings(army, state);
 }
 
+// --- Healing yourself --------------------------------------------------------------
+// Askeletor's HP and Hit Dice as D&D Beyond saved them. Max HP is only worked out by the page, so it's read from there.
+// shortRest lists anything a Short Rest would reset; that's the only way the sheet marks Hit Dice used.
+const readMe = async () => {
+  const me = await tab.evaluate(`(async () => { ${API}
+    const { data: d } = await api('character/' + characterId);
+    const text = document.querySelector('.ct-quick-info__health')?.innerText ?? '';
+    const used = [], seen = new Set();
+    const walk = (v, depth) => { if (!v || typeof v !== 'object' || depth > 6 || seen.has(v)) return; seen.add(v);
+      if (v.limitedUse?.resetType === 1 && v.limitedUse.numberUsed > 0) used.push(v.name ?? v.definition?.name ?? 'something');
+      for (const k of Object.keys(v)) walk(v[k], depth + 1); };
+    walk(d, 0);
+    const c = d.classes[0];
+    return { removed: d.removedHitPoints ?? 0, temp: d.temporaryHitPoints ?? 0, max: Number(text.match(/MAX\\s+(?:Max hit points\\s+)?(\\d+)/)?.[1]),
+      level: c.level, classId: c.id, hitDiceUsed: c.hitDiceUsed ?? 0, shortRest: used };
+  })()`);
+  if (!me.max) throw new Error("cannot read your max HP; show the sheet's main view");
+  return { ...me, hp: Math.max(0, me.max - me.removed) };
+};
+const savedMe = () => tab.evaluate(`(async () => { ${API} const { data: d } = await api('character/' + characterId); return { removed: d.removedHitPoints ?? 0, hitDiceUsed: d.classes[0].hitDiceUsed ?? 0 }; })()`);
+async function confirm(check, what) {
+  for (let i = 0; i < 20; i++) { await sleep(300); if (check(await savedMe())) return; }
+  throw new Error(`D&D Beyond did not save ${what}; check the sheet`);
+}
+async function setSelfHp({ removed, temp }) {
+  await tab.evaluate(`(async () => { ${STORE} send('HIT_POINTS_SET', { removedHitPoints: ${removed}, temporaryHitPoints: ${temp} }); })()`);
+  await confirm(d => d.removed === removed, 'your HP');
+}
+async function setHitDiceUsed(classId, n) {
+  await tab.evaluate(`(async () => { ${STORE} store.dispatch({ type: 'character.SHORT_REST', payload: { classHitDiceUsed: { ${classId}: ${n} }, resetMaxHpModifier: false }, meta: {} }); })()`);
+  await confirm(d => d.hitDiceUsed === n, 'your Hit Dice');
+}
+
+function oneSkeleton(army, words, example) {
+  const chosen = words.length === 1 ? pick(army, words) : [];
+  if (chosen.length !== 1) throw new Error(`name one skeleton, like: ${example}`);
+  if (hp(chosen[0]) === 0) throw new Error(`${chosen[0].name} is already destroyed`);
+  return chosen[0];
+}
+
+// Harvest Undead: one skeleton drops to 0 and Askeletor heals the wizard level. Only while Bloodied.
+async function harvest(words) {
+  const army = await loadArmy();
+  const s = oneSkeleton(army, words, 'harvest A7');
+  const me = await readMe();
+  if (!bloodied(me)) throw new Error(`you aren't Bloodied (${me.hp} of ${me.max})`);
+  const state = loadConditions(army);
+  undoStack.push(undoEntry([s], state, { removed: me.removed, temp: me.temp, hp: me.hp }));
+  const dead = { ...s, removed: s.max, temp: 0 };
+  await saveHp([dead]);
+  const now = heals(me.hp, me.max, me.level);
+  await setSelfHp({ removed: me.max - now, temp: me.temp });
+  console.log(`  ${s.name} destroyed; you heal ${me.level}: ${me.hp} > ${now} of ${me.max}`);
+  await afterDeaths([dead], state);
+  await showArmy();
+}
+
+// After a necromancy spell from a slot: Life Manipulation heals Askeletor with up to 2 Hit Dice,
+// and Undead Vitality heals the most hurt skeleton within 60 feet (or the one named).
+async function cast(words) {
+  if (!/^[1-9]$/.test(words[0] ?? '') || words.length > 2) throw new Error('which slot level? like: cast 5 (or cast 5 A3)');
+  const slot = int(words[0]);
+  const army = await loadArmy();
+  let target = words[1] ? oneSkeleton(army, words.slice(1), 'cast 5 A3') : null;
+  const me = await readMe();
+  const parts = [];
+  const n = hitDiceToRoll(me.level, me.hitDiceUsed);
+  if (!n) parts.push('no Hit Dice left, so no Life Manipulation');
+  else if (me.shortRest.length) parts.push(`Life Manipulation skipped: marking Hit Dice would also reset ${me.shortRest.join(', ')}; do it in the Short Rest window`);
+  else {
+    const dice = await throwDice(n, 'd6');
+    const total = dice.reduce((a, b) => a + b, 0) + slot;
+    const now = heals(me.hp, me.max, total);
+    await setSelfHp({ removed: me.max - now, temp: me.temp });
+    await setHitDiceUsed(me.classId, me.hitDiceUsed + n);
+    parts.push(`Life Manipulation: ${dice.join('+')}+${slot} = ${total}, you ${me.hp} > ${now} of ${me.max}, ${n} Hit ${n === 1 ? 'Die' : 'Dice'} used (${me.level - me.hitDiceUsed - n} left)`);
+  }
+  if (!target) {
+    let map = null;
+    try { map = await findMap(); } catch { parts.push("Undead Vitality: the map isn't open; name one: cast " + slot + ' A3'); }
+    if (map) try {
+      const { me: spot, tokens, scales } = await map.evaluate(readMap(army[0].ownerId));
+      if (!spot || scales.length !== 1) parts.push(`Undead Vitality: ${spot ? "can't tell the map's square size" : "you aren't on the map"}; name one: cast ${slot} A3`);
+      else {
+        const spots = Object.fromEntries(army.filter(s => tokens[s.id]).map(s => [s.name, tokens[s.id]]));
+        const name = vitalityTarget(army.map(s => ({ name: s.name, hp: hp(s), max: s.max })), spot, spots, scales[0] * 10);
+        target = name && army.find(s => s.name === name);
+        if (!target) parts.push('Undead Vitality: no hurt skeleton within 60 feet');
+      }
+    } finally { map.close(); }
+  }
+  if (target) {
+    const healed = heal(target, slot + me.level);
+    await saveHp([healed]);
+    parts.push(`Undead Vitality: ${target.name} ${hp(target)} > ${hp(healed)}`);
+  }
+  console.log('  ' + parts.join('\n  '));
+}
+
 async function undo() {
   if (!undoStack.length) throw new Error('nothing to undo');
   const { skeletons, conditions, self } = undoStack.at(-1);
@@ -837,7 +937,7 @@ function take(messages) {
     const id = m.data?.rollId ?? m.id;
     if (thrown && !thrown.dice && m.data?.action === 'custom' && !seen.has(id)) {
       const roll = m.data.rolls[0], set = roll.diceNotation.set;
-      if (set.length === 1 && set[0].dieType === 'd20' && roll.result.values.length === thrown.n) {
+      if (set.length === 1 && set[0].dieType === thrown.die && roll.result.values.length === thrown.n) {
         seen.add(id);
         thrown.dice = roll.result.values;
         continue;
@@ -972,6 +1072,8 @@ async function command(line) {
   if (cmd === 'hurt' || cmd === 'heal') return changeHp(args, cmd === 'hurt' ? hurt : heal);
   if (cmd === 'undo') return undo();
   if (cmd === 'cond') return cond(args);
+  if (cmd === 'harvest') return harvest(args);
+  if (cmd === 'cast') return cast(args);
   if (cmd === 'rings') { const army = await loadArmy(); return void await syncRings(army, loadConditions(army), true); }
   if (cmd === 'q') { running = false; await polling; process.exit(0); }
   console.log(HELP);
