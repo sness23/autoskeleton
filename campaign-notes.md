@@ -32,6 +32,8 @@ So far this has been the user trying things out, hosting the session from their 
 
 **Feats (changed 2026-12-18):** Alert (origin), Ability Score Improvement (+2 INT) at 4, Necromancy Adept (+1 INT) at 8: INT 20. War Caster was dropped, so there is no advantage on concentration saves. Necromancy Adept always prepares Inflict Wounds, Ray of Enfeeblement, Vampiric Touch, Blight and Raise Dead. Casting a necromancy spell from a slot, Animate Dead included, can spend up to 2 Hit Dice to heal the total plus the slot level. At level 12 there's another feat: War Caster or Resilient (CON) is the plan.
 
+**Skills (changed 2026-12-22):** Arcana +13 (Wizard skill, plus Scholar expertise), Investigation +9, Stealth +6, Sleight of Hand +6, Perception +5 (passive 15, from Elf). Medicine was swapped out for Arcana, because expertise on a WIS skill only gives +1 underneath it, and Medicine is rarely rolled. It's +1 now. A **Healer's Kit** (in the pack) stabilizes someone at 0 HP with no roll. Arcana covers naming a spell as it's cast, magic items, glyphs and wards.
+
 **Armor:** War Caster doesn't give armor training, and a wizard can't cast in armor they aren't trained in. So Mage Armor, plus asking the DM for a **Cloak of Protection** (uncommon, +1 AC and saves): AC 16, or 21 with Shield. Bracers of Defense (rare, +2) also work with Mage Armor. Elven Chain (rare) trains you to wear it and gives 16, but replaces Mage Armor.
 
 **Prepared spells (2026-12-20), 15 of 15,** chosen for the next campaign: horror, probably undead, somewhere cold. The sheet lets you tick more than 15, but the rules don't.
