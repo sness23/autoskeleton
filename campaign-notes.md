@@ -24,15 +24,15 @@ So far this has been the user trying things out, hosting the session from their 
 
 | | |
 |---|---|
-| AC | 13; 16 with Mage Armor; 21 with Mage Armor and Shield (Cloak of Protection, attuned, since 2026-12-18) |
+| AC | 12; 15 with Mage Armor; 20 with Mage Armor and Shield (Cloak of Protection, attuned, since 2026-12-18; 1 lower since DEX went to 13 on 2026-12-23) |
 | HP | 62 |
 | Spell slots | 4 / 3 / 3 / 3 / 2, all unused |
 | Spell save DC | 17 |
 | Magic items | Cloak of Protection: +1 AC and +1 to all saves |
 
-**Feats (changed 2026-12-18):** Alert (origin), Ability Score Improvement (+2 INT) at 4, Necromancy Adept (+1 INT) at 8: INT 20. War Caster was dropped, so there is no advantage on concentration saves. Necromancy Adept always prepares Inflict Wounds, Ray of Enfeeblement, Vampiric Touch, Blight and Raise Dead. Casting a necromancy spell from a slot, Animate Dead included, can spend up to 2 Hit Dice to heal the total plus the slot level. At level 12 there's another feat: War Caster or Resilient (CON) is the plan.
+**Feats (changed 2026-12-18; Lucky 2026-12-23):** Lucky (origin, from the Merchant background), Ability Score Improvement (+2 INT) at 4, Necromancy Adept (+1 INT) at 8: INT 20. War Caster was dropped, so there is no advantage on concentration saves. Necromancy Adept always prepares Inflict Wounds, Ray of Enfeeblement, Vampiric Touch, Blight and Raise Dead. Casting a necromancy spell from a slot, Animate Dead included, can spend up to 2 Hit Dice to heal the total plus the slot level. At level 12 there's another feat: Resilient (CON) is the plan, which also takes CON 15 to 16.
 
-**Skills (changed 2026-12-22):** Arcana +13 (Wizard skill, plus Scholar expertise), Investigation +9, Stealth +6, Sleight of Hand +6, Perception +5 (passive 15, from Elf). Medicine was swapped out for Arcana, because expertise on a WIS skill only gives +1 underneath it, and Medicine is rarely rolled. It's +1 now. A **Healer's Kit** (in the pack) stabilizes someone at 0 HP with no roll. Arcana covers naming a spell as it's cast, magic items, glyphs and wards.
+**Skills (changed 2026-12-22):** Arcana +13 (Wizard skill, plus Scholar expertise), Investigation +9, Animal Handling +5, Perception +5 (passive 15, from Elf), Persuasion +4, Navigator's tools. Stealth, Sleight of Hand and thieves' tools went with the Criminal background (now +1). Medicine was swapped out for Arcana, because expertise on a WIS skill only gives +1 underneath it, and Medicine is rarely rolled. It's +1 now. A **Healer's Kit** (in the pack) stabilizes someone at 0 HP with no roll. Arcana covers naming a spell as it's cast, magic items, glyphs and wards.
 
 **Armor:** War Caster doesn't give armor training, and a wizard can't cast in armor they aren't trained in. So Mage Armor, plus asking the DM for a **Cloak of Protection** (uncommon, +1 AC and saves): AC 16, or 21 with Shield. Bracers of Defense (rare, +2) also work with Mage Armor. Elven Chain (rare) trains you to wear it and gives 16, but replaces Mage Armor.
 
@@ -92,6 +92,12 @@ Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and 
 - Their saves: STR +0, DEX +3, CON +2, INT -2, WIS -1, CHA -3.
 - An ordinary zombie (from memory, the DM may differ): AC 8, about 15 HP, speed 20 feet, and it can save to stay up at 0 HP unless the hit was a critical. Through a narrow gap they can only come out a few at a time.
 - Orders and the +5 necrotic need the skeletons within 60 feet of Askeletor.
+
+**Lucky (2026-12-23).** Alert was swapped for Lucky, so the background changed from Criminal to Merchant (INT +2, CON +1; DEX lost its +1, kept at 13 rather than redo point buy). 4 Luck Points a long rest: spend one for advantage on any d20 roll, or to give an attack against Askeletor disadvantage. Best use: concentration saves, since there's no War Caster. Initiative is now just +1, with no swap.
+
+- **Using it on D&D Beyond (two steps, not linked):** right-click the roll's button (attack, save, skill, initiative) and choose Advantage; the menu resets to flat each time it opens. Then tick a box under **Luck Points** on the Actions tab (4 boxes, back on a long rest).
+- **Against an attack:** the DM rolls it, so say "I spend a luck point, roll that with disadvantage", then tick a box.
+- **Concentration:** when hit while holding Wall of Force or Mooncloak, right-click the CON save and choose Advantage.
 
 ## What was built on 2026-12-15
 
