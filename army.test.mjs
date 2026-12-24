@@ -91,3 +91,8 @@ test('asks for the amount when it is missing', () => {
   assert.throws(() => splitDamage(['A1', 'fire']), /say how much, like: hurt A1 14/);
   assert.throws(() => splitDamage([]), /say how much, like: hurt A1 14/);
 });
+
+test('bld is short for bludgeoning', () => {
+  assert.equal(splitDamage(['A1-A5', '14', 'bld']).type, 'bludgeoning');
+  assert.equal(splitDamage(['A1-A5', '14', 'BLD']).type, 'bludgeoning');
+});

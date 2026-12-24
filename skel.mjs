@@ -30,7 +30,7 @@ const HELP = `commands:
   (Enter)   show the list again
   hp        show every skeleton's HP (Extras named A1, A2, B1...)
   hurt A1-A5 B2 14   take 14 HP off each (also: A for a whole squad, or all)
-  hurt A1 14 bludgeoning   add the damage type: bludgeoning is doubled, poison does nothing (blu, poi work)
+  hurt A1 14 bludgeoning   add the damage type: bludgeoning is doubled, poison does nothing (bld, poi work)
   heal A3 12         give HP back; doesn't raise the dead
   undo      reverse the last hurt or heal
   save dex 15 A1-A8  roll a saving throw for each; 15 is the DC (str dex con int wis cha)

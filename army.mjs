@@ -48,10 +48,13 @@ export const heal = (s, amount) => ({ ...s, removed: Math.max(0, s.removed - amo
 export const DAMAGE_TYPES = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic',
   'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
 
-// The full name, from the name or a start of it that fits only one type (3 letters at least).
+const DAMAGE_SHORT = { bld: 'bludgeoning' };
+
+// The full name, from the name, a short form like bld, or a start of it that fits only one type (3 letters at least).
 export function damageType(word) {
   const w = word.toLowerCase();
   if (DAMAGE_TYPES.includes(w)) return w;
+  if (DAMAGE_SHORT[w]) return DAMAGE_SHORT[w];
   const found = w.length >= 3 ? DAMAGE_TYPES.filter(t => t.startsWith(w)) : [];
   return found.length === 1 ? found[0] : null;
 }
