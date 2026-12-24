@@ -210,7 +210,7 @@ async function changeHp(words, change) {
 }
 
 // What undo needs: the skeletons' HP as it was, the conditions of those that died (dying clears them),
-// and Askeletor's HP when it changed.
+// and Nezznar's HP when it changed.
 const undoEntry = (skeletons, state, dead, self = null) => ({ skeletons, conditions: condsOf(state, dead), self });
 
 // The dead lose their conditions and get a red ring.
@@ -862,7 +862,7 @@ async function cond(words) {
 }
 
 // --- Healing yourself --------------------------------------------------------------
-// Askeletor's HP and Hit Dice as D&D Beyond saved them. Max HP is only worked out by the page, so it's read from there.
+// Nezznar's HP and Hit Dice as D&D Beyond saved them. Max HP is only worked out by the page, so it's read from there.
 // shortRest lists anything a Short Rest would reset; that's the only way the sheet marks Hit Dice used.
 const readMe = async () => {
   const me = await tab.evaluate(`(async () => { ${API}
@@ -901,7 +901,7 @@ function oneSkeleton(army, words, example) {
   return chosen[0];
 }
 
-// Harvest Undead: one skeleton drops to 0 and Askeletor heals the wizard level. Only while Bloodied.
+// Harvest Undead: one skeleton drops to 0 and Nezznar heals the wizard level. Only while Bloodied.
 async function harvest(words) {
   const army = await loadArmy();
   const s = oneSkeleton(army, words, 'harvest A7');
@@ -918,7 +918,7 @@ async function harvest(words) {
   await showArmy();
 }
 
-// After a necromancy spell from a slot: Life Manipulation heals Askeletor with up to 2 Hit Dice,
+// After a necromancy spell from a slot: Life Manipulation heals Nezznar with up to 2 Hit Dice,
 // and Undead Vitality heals the most hurt skeleton within 60 feet (or the one named).
 async function cast(words) {
   if (!/^[1-9]$/.test(words[0] ?? '') || words.length > 2) throw new Error('which slot level? like: cast 5 (or cast 5 A3)');

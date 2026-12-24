@@ -1,6 +1,6 @@
 # Playbook: how Claude runs the skeleton army
 
-For future Claude sessions. The user plays Askeletor (Wizard 10, Necromancer) in the Stormsworn campaign. They often run `skel.mjs` themselves, and sometimes like Claude to run it for them, so both must keep working. They love watching the real dice roll in the browser.
+For future Claude sessions. The user plays Nezznar (Wizard 10, Necromancer) in the Stormsworn campaign. They often run `skel.mjs` themselves, and sometimes like Claude to run it for them, so both must keep working. They love watching the real dice roll in the browser.
 
 Read `CLAUDE.md` first, then this. `campaign-notes.md` says where the story and the army were left. `how-it-works.md` has the technical details and `necromancer-rules.md` has the horde math.
 
@@ -34,7 +34,7 @@ echo q > /path/in/scratchpad/in
 ```
 
 - **A condition, then an area spell:** `save wis 15 A B`, `cond frightened failed`; later `save dex 15 circle` (the user or DM draws the circle), `hurt failed 28`, `hurt passed 14`. Rings change on the map, so others see them; tell the user before testing `cond` or `rings`.
-- **`cast` rolls Hit Dice in the shared dice tray and changes Askeletor's HP and Hit Dice.** Test it with the tray on "Rolling to DM", and put HP and Hit Dice back after (`HIT_POINTS_SET`, and `SHORT_REST` with `classHitDiceUsed`; see how-it-works.md). Never test `harvest` for real: it destroys a skeleton.
+- **`cast` rolls Hit Dice in the shared dice tray and changes Nezznar's HP and Hit Dice.** Test it with the tray on "Rolling to DM", and put HP and Hit Dice back after (`HIT_POINTS_SET`, and `SHORT_REST` with `classHitDiceUsed`; see how-it-works.md). Never test `harvest` for real: it destroys a skeleton.
 - **Rolls are real and shared.** Roll only when the user asks for that roll. To test a dice change, the user is fine with test rolls: set the dice tray to "Rolling to DM" first, tell them, and set it back to everyone after.
 - Report hits, crits, piercing, necrotic and the total. Piercing and necrotic separately, because monsters resist them separately.
 - Check the attack count equals the number standing. It once showed 89 for 62, because the page announces each roll twice.
@@ -75,7 +75,7 @@ To place squads by hand-picked squares: run `helper.py grid FILE` and look at th
 
 Take a picture first (`helper.py grid FILE`), count squares from what it shows, then use `move` or `place`. Take another picture after and tell the user what is newly visible. `move` doesn't know about walls, enemies or other players, so that check is yours. `move back` only works in the same run. If `move` or `form` stops because something else is on a square, don't guess what it is or look it up: it may be a token the DM has hidden. Say only that the move stopped.
 
-The user gives orders in plain words ("send squad C around the tower"). Say what is visible, where everyone went, what it would cost in real turns (30 feet a turn, 60 with Dash), and whether they are still within 60 feet of Askeletor, which orders and the +5 necrotic need. The fog doesn't lift when a skeleton walks in; the DM clears it. Don't spoil a published adventure you recognize.
+The user gives orders in plain words ("send squad C around the tower"). Say what is visible, where everyone went, what it would cost in real turns (30 feet a turn, 60 with Dash), and whether they are still within 60 feet of Nezznar, which orders and the +5 necrotic need. The fog doesn't lift when a skeleton walks in; the DM clears it. Don't spoil a published adventure you recognize.
 
 ## Rules that matter
 

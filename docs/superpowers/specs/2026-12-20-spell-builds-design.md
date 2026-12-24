@@ -4,7 +4,7 @@ Short design (a small change). 2026-12-20.
 
 ## Why
 
-Askeletor (Wizard 10) can change all prepared spells on a Long Rest. The user has several play styles (army, poison, trap, Bigby's Hand, healer, opening blast) and wants to switch between them at the table with one command, instead of unticking and ticking ~30 boxes on the sheet. The user runs `skel.mjs` themselves and also has Claude run it, so both must work.
+Nezznar (Wizard 10) can change all prepared spells on a Long Rest. The user has several play styles (army, poison, trap, Bigby's Hand, healer, opening blast) and wants to switch between them at the table with one command, instead of unticking and ticking ~30 boxes on the sheet. The user runs `skel.mjs` themselves and also has Claude run it, so both must work.
 
 ## Goals
 

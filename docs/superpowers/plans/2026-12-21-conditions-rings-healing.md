@@ -4,7 +4,7 @@
 
 **Goal:** Add `cond`, `rings`, `circle` targets, condition-aware `hit` and `save`, red rings on death, `harvest` and `cast` to `skel.mjs`.
 
-**Architecture:** Two new pure modules, `conditions.mjs` and `healing.mjs`, hold the rules and are tested with `node --test`. `skel.mjs` gets the page scripts (map rings, overlays, Askeletor's HP and Hit Dice) and the commands. Conditions and the rings the program set live in `conditions.json` (not committed).
+**Architecture:** Two new pure modules, `conditions.mjs` and `healing.mjs`, hold the rules and are tested with `node --test`. `skel.mjs` gets the page scripts (map rings, overlays, Nezznar's HP and Hit Dice) and the commands. Conditions and the rings the program set live in `conditions.json` (not committed).
 
 **Tech Stack:** Node 22+, no dependencies, Chrome DevTools Protocol, D&D Beyond's sheet store and Maps page state.
 
@@ -47,7 +47,7 @@ No product code. Findings go into `how-it-works.md` under a new "Conditions, rin
   - F1 where a token's ring color is in the map's React state, and its values (`'yellow'`, none);
   - F2 the click path to set a ring: select the token, how the token menu's "Ring" item is opened, the aria-labels `Add a {color} ring to the token` and `Remove the color ring from the token`;
   - F3 how overlays are ordered (newest last?) and whether `size` is radius or diameter;
-  - F4 the sheet action and fields to set Askeletor's HP (`removedHitPoints`, temp HP) and to read max HP;
+  - F4 the sheet action and fields to set Nezznar's HP (`removedHitPoints`, temp HP) and to read max HP;
   - F5 the sheet action to set used Hit Dice (`classes[0].hitDiceUsed`);
   - F6 the Game Log message for a tray throw of d6s (`dieType` `'d6'`, values).
 
@@ -251,12 +251,12 @@ Expected: as described; the circle lists only the user's own skeletons.
   - `setSelfHp(hp)` and `setHitDiceUsed(n)` (F4, F5), each confirmed by reading the character service back.
   - `throwDice(count, die = 'd20')`: `throwD20s` generalized; `take()` matches the thrown `dieType`.
   - `harvest NAME`: one living skeleton, else `harvest one skeleton, like: harvest A7`. Not Bloodied → `you aren't Bloodied (45 of 62)`. Sets it to 0 (`clearDead`, red ring through `syncRings`), heals by `level`; undo entry with `self`. Prints `A7 destroyed; you heal 10: 28 > 38 of 62`.
-  - `cast SLOT [NAME]`: slot 1-9 else `which slot level? like: cast 5`. Life Manipulation: `hitDiceToRoll`, `throwDice(n, 'd6')`, `heals`, `setHitDiceUsed(used + n)`; 0 dice → `no Hit Dice left, so no Life Manipulation`. Undead Vitality: NAME if given, else `vitalityTarget` from the map (F1 positions, Askeletor's token `me`); no map → `the map isn't open; name one: cast 5 A3`; no one hurt in range → `no hurt skeleton within 60 feet`. Heals `slot + level` with `heal`. One line: `Life Manipulation: 4+6+5 = 15, you 28 > 43 of 62, 2 Hit Dice used (6 left)   Undead Vitality: A3 8 > 23`. Not undoable.
+  - `cast SLOT [NAME]`: slot 1-9 else `which slot level? like: cast 5`. Life Manipulation: `hitDiceToRoll`, `throwDice(n, 'd6')`, `heals`, `setHitDiceUsed(used + n)`; 0 dice → `no Hit Dice left, so no Life Manipulation`. Undead Vitality: NAME if given, else `vitalityTarget` from the map (F1 positions, Nezznar's token `me`); no map → `the map isn't open; name one: cast 5 A3`; no one hurt in range → `no hurt skeleton within 60 feet`. Heals `slot + level` with `heal`. One line: `Life Manipulation: 4+6+5 = 15, you 28 > 43 of 62, 2 Hit Dice used (6 left)   Undead Vitality: A3 8 > 23`. Not undoable.
 
 - [ ] **Step 1: Run** `node --test` and `node --check skel.mjs`. Expected: pass.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: `node --check skel.mjs`.** Expected: no output.
-- [ ] **Step 4: Live check, tray on "Rolling to DM" (tell the user).** Note Askeletor's HP and used Hit Dice first. `harvest A1` at full HP refuses. `cast 5` with a hurt skeleton near Askeletor: dice show, HP and Hit Dice change on the sheet (confirm after a reload). Put Askeletor's HP, Hit Dice and the skeleton's HP back by hand or `helper.py`, as before the test. Don't run `harvest` for real (it destroys a skeleton); check the Bloodied path with a stand-in script on `bloodied` and the undo entry.
+- [ ] **Step 4: Live check, tray on "Rolling to DM" (tell the user).** Note Nezznar's HP and used Hit Dice first. `harvest A1` at full HP refuses. `cast 5` with a hurt skeleton near Nezznar: dice show, HP and Hit Dice change on the sheet (confirm after a reload). Put Nezznar's HP, Hit Dice and the skeleton's HP back by hand or `helper.py`, as before the test. Don't run `harvest` for real (it destroys a skeleton); check the Bloodied path with a stand-in script on `bloodied` and the undo entry.
 Expected: as stated; everything back where it started.
 - [ ] **Step 5: Commit** `git commit -am "Add harvest and cast"`.
 

@@ -47,7 +47,7 @@ AC 14, HP 23 with Undead Fortitude. STR 10, DEX 16, CON 15, INT 6, WIS 8, CHA 5.
 
 1. **By label**, as now: `A1-A5`, `C`, `failed`, `passed`.
 2. **By a shape on the map:** the user draws an overlay, the program finds which of the user's skeletons are inside it.
-3. **By a shape typed in squares:** `circle 4 at 2,-3` (20 feet across), `cone 15 from Askeletor toward 3,1`, `line 60`. Uses the same square numbers as `place`.
+3. **By a shape typed in squares:** `circle 4 at 2,-3` (20 feet across), `cone 15 from Nezznar toward 3,1`, `line 60`. Uses the same square numbers as `place`.
 4. **By condition:** `prone`, `restrained`, `bloodied`.
 
 ## Open questions

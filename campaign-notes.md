@@ -12,15 +12,15 @@ So far this has been the user trying things out, hosting the session from their 
 - A round tower in the northeast, about 40 feet across. The only gap seen is in its southwest side, about one square wide.
 - 12 zombies inside the tower, seen once the fog was cleared. They may belong to the wizard (a guess), so the plan is to talk first.
 
-**The idea for meeting the wizard:** `form keep`, then `guard E`, so 8 skeletons come along instead of 48. Ask about the tower, and about trading spells. Copying one costs 50 gp and 2 hours per spell level; Askeletor has 34 gp.
+**The idea for meeting the wizard:** `form keep`, then `guard E`, so 8 skeletons come along instead of 48. Ask about the tower, and about trading spells. Copying one costs 50 gp and 2 hours per spell level; Nezznar has 34 gp.
 
 ## The army
 
 - 48 skeletons, A1 to E8, all at 23 HP.
-- On the map they were last packed around Askeletor with `guard`, at column 1, row 2. Four were standing on the tent.
+- On the map they were last packed around Nezznar with `guard`, at column 1, row 2. Four were standing on the tent.
 - `form keep` sends them back to five squads inside the walls.
 
-## Askeletor
+## Nezznar
 
 | | |
 |---|---|
@@ -51,23 +51,23 @@ Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and 
 
 **Cantrips:** Fire Bolt, Create Bonfire (concentration; from Xanathar's), Mind Sliver, Mage Hand, Prestidigitation, plus Dancing Lights (drow) and Toll the Dead (necromancer).
 
-**Damage types against undead and cold:** Grave Power makes Askeletor's necrotic ignore resistance, but not immunity. Undead are nearly all immune to poison, and often can't be charmed or frightened, so Hypnotic Pattern and Hold Person are weak. Cold creatures resist cold. Backups: radiant (Dawn; Sunbeam at level 11), fire (Fire Bolt, Create Bonfire, Fireball, Wall of Fire), force (Magic Missile, Bigby's Hand), psychic (Mind Sliver). Ask the DM whether Grave Power covers the skeletons' Withering Strike necrotic.
+**Damage types against undead and cold:** Grave Power makes Nezznar's necrotic ignore resistance, but not immunity. Undead are nearly all immune to poison, and often can't be charmed or frightened, so Hypnotic Pattern and Hold Person are weak. Cold creatures resist cold. Backups: radiant (Dawn; Sunbeam at level 11), fire (Fire Bolt, Create Bonfire, Fireball, Wall of Fire), force (Magic Missile, Bigby's Hand), psychic (Mind Sliver). Ask the DM whether Grave Power covers the skeletons' Withering Strike necrotic.
 
-- Concentration: Wall of Force, Bigby's Hand, Wall of Fire, Summon Undead, Alustriel's Mooncloak, Create Bonfire. Only one at a time, and without War Caster there's no advantage on the save, so keep skeletons between Askeletor and the enemy.
+- Concentration: Wall of Force, Bigby's Hand, Wall of Fire, Summon Undead, Alustriel's Mooncloak, Create Bonfire. Only one at a time, and without War Caster there's no advantage on the save, so keep skeletons between Nezznar and the enemy.
 - Only two 5th-level slots, and they are also the best Animate Dead casts (7 skeletons each).
 
-**Combo: Nystul's Magic Aura + Spirit Lantern.** Spirit Lantern (5th, no concentration, 10 minutes) collects a soul fragment from each enemy that dies in its 60-foot dim light, up to 5. As a Bonus Action a fragment can do Drain Life (4d8+5 necrotic, CON save for half), Ward Ally (attacks against them have disadvantage), or Repair Undead (an undead heals 4d8+5). Nystul's Mask makes Askeletor or an ally count as undead, so Repair Undead can heal them. Ask the DM whether Undead Vitality then heals Askeletor too.
+**Combo: Nystul's Magic Aura + Spirit Lantern.** Spirit Lantern (5th, no concentration, 10 minutes) collects a soul fragment from each enemy that dies in its 60-foot dim light, up to 5. As a Bonus Action a fragment can do Drain Life (4d8+5 necrotic, CON save for half), Ward Ally (attacks against them have disadvantage), or Repair Undead (an undead heals 4d8+5). Nystul's Mask makes Nezznar or an ally count as undead, so Repair Undead can heal them. Ask the DM whether Undead Vitality then heals Nezznar too.
 - Cast Nystul's on the same creature every day for 30 days and it lasts until dispelled; then it needn't be prepared.
 
 **Healing yourself: Life Manipulation and Harvest Undead.** The sheet shows both as text only; using them changes nothing on it.
-- **Life Manipulation** (Necromancy Adept): casting a necromancy spell from a slot lets Askeletor roll up to 2 unused Hit Dice (d6) and heal the total plus the slot level. No action; self only; 0 dice means no heal. Averages with 2 dice: 10 at 3rd, 11 at 4th, 12 at 5th. 10 Hit Dice, all back on a Long Rest, so at most five full uses a day, and they're the short-rest healing too. Mark used Hit Dice in the sheet's Short Rest window.
+- **Life Manipulation** (Necromancy Adept): casting a necromancy spell from a slot lets Nezznar roll up to 2 unused Hit Dice (d6) and heal the total plus the slot level. No action; self only; 0 dice means no heal. Averages with 2 dice: 10 at 3rd, 11 at 4th, 12 at 5th. 10 Hit Dice, all back on a Long Rest, so at most five full uses a day, and they're the short-rest healing too. Mark used Hit Dice in the sheet's Short Rest window.
 - Triggers: Animate Dead, Spirit Lantern, Summon Undead, Wither and Bloom, and the feat's Inflict Wounds, Ray of Enfeeblement, Vampiric Touch, Blight, Raise Dead. Not Toll the Dead (a cantrip uses no slot).
-- **Undead Vitality** (Necromancy Spellbook, level 3): the same trigger, a necromancy spell from a slot, heals one undead Askeletor can see within 60 feet for the slot level + wizard level: 12/13/14/15 at 2nd/3rd/4th/5th now, more each level. No action, no Hit Dice, no limit. It also works on the familiar or a Summon Undead spirit. Heal the most hurt skeleton; by hand that's `heal A3 15` today.
+- **Undead Vitality** (Necromancy Spellbook, level 3): the same trigger, a necromancy spell from a slot, heals one undead Nezznar can see within 60 feet for the slot level + wizard level: 12/13/14/15 at 2nd/3rd/4th/5th now, more each level. No action, no Hit Dice, no limit. It also works on the familiar or a Summon Undead spirit. Heal the most hurt skeleton; by hand that's `heal A3 15` today.
 - **The free Animate Dead** (Undead Thralls, once per Long Rest) uses no slot, so it triggers neither Life Manipulation nor Undead Vitality. Undead Thralls' +1 level doesn't raise the heal either: it uses the slot actually spent.
-- If Nystul's makes Askeletor count as undead, Undead Vitality might heal Askeletor too. Try it.
+- If Nystul's makes Nezznar count as undead, Undead Vitality might heal Nezznar too. Try it.
 - **Additional Spells** (Necromancy Adept): with slots of each level, that level's spell is always prepared: Inflict Wounds (1st), Ray of Enfeeblement (2nd), Vampiric Touch (3rd), Blight (4th), Raise Dead (5th), all five now. They don't count toward the 15, can't be unprepared, needn't be in the spellbook, and use normal slots (they can be upcast). All necromancy, so they trigger Life Manipulation and Undead Vitality. Raise Dead uses up a 500 gp diamond. Inflict Wounds is a cleric spell, so Grave Power ("Wizard spells") may not let it ignore necrotic resistance; Blight, Vampiric Touch and Ray of Enfeeblement are on the wizard list.
 - Necromancy Savant adds one free necromancy spell to the book with each new spell level: at level 11 (6th level), Create Undead or Circle of Death.
-- **Harvest Undead** (Necromancer): right after Askeletor becomes Bloodied (31 HP or less) without dropping to 0, a Reaction reduces one visible controlled undead to 0 HP and heals 10 (wizard level). No Hit Dice, no use limit, but it takes the Reaction Shield and Counterspell need.
+- **Harvest Undead** (Necromancer): right after Nezznar becomes Bloodied (31 HP or less) without dropping to 0, a Reaction reduces one visible controlled undead to 0 HP and heals 10 (wizard level). No Hit Dice, no use limit, but it takes the Reaction Shield and Counterspell need.
 - Planned `skel.mjs` commands: `harvest A7`, and `cast 5` for Life Manipulation plus Undead Vitality on the most hurt skeleton within 60 feet.
 - The downside: things that target undead, like Turn Undead or a paladin's smite bonus, now affect the masked creature. Tell the party.
 
@@ -87,14 +87,14 @@ Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and 
 
 ## Tactics
 
-- **Fireball is the big danger.** The most skeletons one could hit: 44 of 48 in a 6 by 8 block, 25 in the `keep` squads, and all 48 plus Askeletor in `guard`. Groups 8 or more squares apart can't share one.
+- **Fireball is the big danger.** The most skeletons one could hit: 44 of 48 in a 6 by 8 block, 25 in the `keep` squads, and all 48 plus Nezznar in `guard`. Groups 8 or more squares apart can't share one.
 - In practice, 28 damage with a DC 15 DEX save destroyed the 23 who failed and left the other 25 on 9 HP.
 - Skeletons are immune to poison and take double bludgeoning damage.
 - Their saves: STR +0, DEX +3, CON +2, INT -2, WIS -1, CHA -3.
 - An ordinary zombie (from memory, the DM may differ): AC 8, about 15 HP, speed 20 feet, and it can save to stay up at 0 HP unless the hit was a critical. Through a narrow gap they can only come out a few at a time.
-- Orders and the +5 necrotic need the skeletons within 60 feet of Askeletor.
+- Orders and the +5 necrotic need the skeletons within 60 feet of Nezznar.
 
-**Lucky (2026-12-23).** Alert was swapped for Lucky, so the background changed from Criminal to Merchant (INT +2, CON +1). DEX lost Criminal's +1, so on 2026-12-24 point buy moved 2 points from CHA (10 to 8) to DEX (13 to 14), keeping AC. 4 Luck Points a long rest: spend one for advantage on any d20 roll, or to give an attack against Askeletor disadvantage. Best use: concentration saves, since there's no War Caster. Initiative is now +2, with no swap.
+**Lucky (2026-12-23).** Alert was swapped for Lucky, so the background changed from Criminal to Merchant (INT +2, CON +1). DEX lost Criminal's +1, so on 2026-12-24 point buy moved 2 points from CHA (10 to 8) to DEX (13 to 14), keeping AC. 4 Luck Points a long rest: spend one for advantage on any d20 roll, or to give an attack against Nezznar disadvantage. Best use: concentration saves, since there's no War Caster. Initiative is now +2, with no swap.
 
 - **Using it on D&D Beyond (two steps, not linked):** right-click the roll's button (attack, save, skill, initiative) and choose Advantage; the menu resets to flat each time it opens. Then tick a box under **Luck Points** on the Actions tab (4 boxes, back on a long rest).
 - **Against an attack:** the DM rolls it, so say "I spend a luck point, roll that with disadvantage", then tick a box.

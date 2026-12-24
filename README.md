@@ -144,7 +144,7 @@ Goal: a level-10 Necromancer wizard with a horde of skeletons. Their attacks sho
 
 ## Files
 
-- `campaign-notes.md`: where things were left, Askeletor's defenses, and tactics
+- `campaign-notes.md`: where things were left, Nezznar's defenses, and tactics
 - `playbook.md`: how Claude runs the army
 
 | File | What's in it |

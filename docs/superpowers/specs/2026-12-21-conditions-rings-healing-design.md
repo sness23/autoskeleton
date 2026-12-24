@@ -4,7 +4,7 @@ Design for a project. 2026-12-21. Research behind it: `scenarios-research.md`.
 
 ## Why
 
-In the next campaign (horror, undead, cold) the DM will throw conditions and area damage at the 48-skeleton horde: a Fear spell frightens half of them, then a fireball hits a cluster. The user needs to say "these ones are prone", have that change how they attack and save, and have everyone at the table see it. They also want Askeletor's two self-heals (Harvest Undead, Life Manipulation with Undead Vitality) to be one command each, since the sheet shows them as text only.
+In the next campaign (horror, undead, cold) the DM will throw conditions and area damage at the 48-skeleton horde: a Fear spell frightens half of them, then a fireball hits a cluster. The user needs to say "these ones are prone", have that change how they attack and save, and have everyone at the table see it. They also want Nezznar's two self-heals (Harvest Undead, Life Manipulation with Undead Vitality) to be one command each, since the sheet shows them as text only.
 
 The user plays the program themselves and also has Claude run it, so every command must work typed by either.
 
@@ -81,14 +81,14 @@ cast 5                   Life Manipulation and Undead Vitality, after a 5th-leve
 
 **The circle.** Visible circle overlays (`hidden: false`), whoever drew them: a circle the DM drew for their own spell is exactly the area wanted. If there's more than one, use the one drawn last. The program names who is inside before acting. *(My call: the store may not say who drew a circle, and the DM's area is useful.)* A skeleton is inside if its token's center is inside the circle. Whether `size` is the radius or the diameter must be measured first (draw a circle of a known size; see the overlay test in `scenarios-research.md`).
 
-**`harvest A7`.** Reads Askeletor's HP from the sheet. Refuses unless Askeletor is Bloodied: above 0 and at most half of max (31 of 62). Refuses if A7 is already dead. Sets A7 to 0 (red ring, conditions cleared) and heals Askeletor by the wizard level (10), not past max. Undo with `undo`.
+**`harvest A7`.** Reads Nezznar's HP from the sheet. Refuses unless Nezznar is Bloodied: above 0 and at most half of max (31 of 62). Refuses if A7 is already dead. Sets A7 to 0 (red ring, conditions cleared) and heals Nezznar by the wizard level (10), not past max. Undo with `undo`.
 
-**`cast 5`** (slot level 1-9). For after Askeletor casts a necromancy spell from a slot; the spell itself is cast on the sheet as usual, so this doesn't use a slot.
-- **Life Manipulation:** rolls 2 d6 Hit Dice in the sheet's dice tray (visible in the Game Log, like saves), heals Askeletor the total plus the slot level, not past max, and marks those Hit Dice used on the sheet. With only 1 unused, it rolls 1; with none, it skips this part and says so.
-- **Undead Vitality:** heals the living skeleton missing the most HP within 60 feet of Askeletor's token by slot level + wizard level (15 at 5th). Ties go to the first by name. With no map, it says so and asks for a name: `cast 5 A3` names the skeleton instead.
+**`cast 5`** (slot level 1-9). For after Nezznar casts a necromancy spell from a slot; the spell itself is cast on the sheet as usual, so this doesn't use a slot.
+- **Life Manipulation:** rolls 2 d6 Hit Dice in the sheet's dice tray (visible in the Game Log, like saves), heals Nezznar the total plus the slot level, not past max, and marks those Hit Dice used on the sheet. With only 1 unused, it rolls 1; with none, it skips this part and says so.
+- **Undead Vitality:** heals the living skeleton missing the most HP within 60 feet of Nezznar's token by slot level + wizard level (15 at 5th). Ties go to the first by name. With no map, it says so and asks for a name: `cast 5 A3` names the skeleton instead.
 - Prints both results on one line.
 
-**`undo`.** Reverses the last `hurt`, `heal` or `harvest`: skeleton HP, Askeletor's HP for `harvest`, and the conditions a skeleton lost when it died; its ring follows. `cond` isn't undoable (`cond off` reverses it), and neither is `cast`, since its roll is already in the Game Log; fix that one on the sheet. *(My call: keeps undo small, and these are the cases where a typo costs the most.)*
+**`undo`.** Reverses the last `hurt`, `heal` or `harvest`: skeleton HP, Nezznar's HP for `harvest`, and the conditions a skeleton lost when it died; its ring follows. `cond` isn't undoable (`cond off` reverses it), and neither is `cast`, since its roll is already in the Game Log; fix that one on the sheet. *(My call: keeps undo small, and these are the cases where a typo costs the most.)*
 
 ## Constraints
 
@@ -99,6 +99,6 @@ cast 5                   Life Manipulation and Undead Vitality, after a 5th-leve
 
 ## Left to the builder
 
-- Spikes needed before the plan's code: how to set used Hit Dice on the sheet (`classes[].hitDiceUsed`; find the Redux action), how to set Askeletor's HP, how to find the user's own character token on the map, and the overlay `size` question.
+- Spikes needed before the plan's code: how to set used Hit Dice on the sheet (`classes[].hitDiceUsed`; find the Redux action), how to set Nezznar's HP, how to find the user's own character token on the map, and the overlay `size` question.
 - How to find which overlays the user drew, if the store says.
 - Ring setting speed: one token at a time, paced from Node (background tabs throttle page timers).

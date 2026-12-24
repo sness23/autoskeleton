@@ -1,4 +1,4 @@
-// Askeletor's self-heals and Undead Vitality, no I/O.
+// Nezznar's self-heals and Undead Vitality, no I/O.
 
 // Half or less, but not down.
 export const bloodied = ({ hp, max }) => hp > 0 && hp <= Math.floor(max / 2);
