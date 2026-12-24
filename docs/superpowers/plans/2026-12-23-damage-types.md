@@ -32,7 +32,7 @@
 - Test: `army.test.mjs`
 
 **Interfaces:**
-- Produces: `DAMAGE_TYPES` (array of 13 names); `damageType(word: string) -> string | null` (full name, or null if not a type; throws `not a damage type: X` only via `splitDamage`); `splitDamage(words: string[]) -> { words: string[], amount: string, type: string | null }` (throws `not a damage type: WORD` when the word after the amount isn't a type and the last word isn't a number... see test); `skeletonDamage(amount: number, type: string | null) -> { amount: number, note: string }`.
+- Produces: `DAMAGE_TYPES` (the 13 names); `damageType(word: string) -> string | null` (full name from an exact name or unique 3+ letter prefix, case ignored; else null); `splitDamage(words: string[]) -> { words, amount: string, type: string | null }` (throws `not a damage type: WORD` when the last word is neither a whole number nor a type); `skeletonDamage(amount: number, type: string | null) -> { amount: number, note: string }`.
 
 - [ ] **Step 1: Write the failing tests**
 
