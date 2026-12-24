@@ -7,7 +7,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { parseArgs } from 'node:util';
 import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
-import { isLabel, sortArmy, alive, hp, pick, hurt, heal, grid, formation, guardSpots, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
+import { isLabel, sortArmy, alive, hp, pick, hurt, heal, splitDamage, skeletonDamage, grid, formation, guardSpots, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
 import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
 import { parseBuild, preparedNames, planBuild, matchBuild, listSpells, swapBuild } from './builds.mjs';
 import { bloodied, hitDiceToRoll, heals, vitalityTarget } from './healing.mjs';
@@ -30,6 +30,7 @@ const HELP = `commands:
   (Enter)   show the list again
   hp        show every skeleton's HP (Extras named A1, A2, B1...)
   hurt A1-A5 B2 14   take 14 HP off each (also: A for a whole squad, or all)
+  hurt A1 14 bludgeoning   add the damage type: bludgeoning is doubled, poison does nothing (blu, poi work)
   heal A3 12         give HP back; doesn't raise the dead
   undo      reverse the last hurt or heal
   save dex 15 A1-A8  roll a saving throw for each; 15 is the DC (str dex con int wis cha)
@@ -186,12 +187,19 @@ const saveHp = skeletons => tab.evaluate(`(async () => { ${API}
 const undoStack = []; // each entry is the skeletons as they were before a hurt or heal
 
 async function changeHp(words, change) {
-  const amount = int(words.at(-1));
-  if (amount < 1) throw new Error('the amount must be 1 or more');
+  let parsed;
+  if (change === hurt) parsed = splitDamage(words);
+  else if (/^-?\d+$/.test(words.at(-1) ?? '')) parsed = { words: words.slice(0, -1), amount: words.at(-1), type: null };
+  else throw new Error('heal takes no damage type');
+  const typed = int(parsed.amount);
+  if (typed < 1) throw new Error('the amount must be 1 or more');
+  const { amount, note } = skeletonDamage(typed, parsed.type);
   // Always start from the saved HP, since it can also be edited on the sheet.
   const army = await loadArmy();
-  const before = (await resolve(army, words.slice(0, -1))).filter(s => hp(s) > 0);
+  const before = (await resolve(army, parsed.words)).filter(s => hp(s) > 0);
   if (!before.length) throw new Error('those are already destroyed');
+  if (note) console.log('  ' + note);
+  if (!amount) return;
   const after = before.map(s => change(s, amount));
   const state = loadConditions(army);
   undoStack.push(undoEntry(before, state, after.filter(s => hp(s) === 0).map(s => s.name)));

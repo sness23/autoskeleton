@@ -25,7 +25,7 @@ Running needs Chrome on `--remote-debugging-port=9222` with the character sheet 
 ## Architecture
 
 - `volley.mjs`: pure game logic (hits, crits, damage split, the to-hit table). Tested by `volley.test.mjs`.
-- `army.mjs`: pure skeleton HP logic (target syntax like `A1-A5`, damage, the grid). Tested by `army.test.mjs`.
+- `army.mjs`: pure skeleton HP logic (target syntax like `A1-A5`, damage and damage types, the grid). Tested by `army.test.mjs`.
 - `spells.mjs`: pure logic for the player's own AC spells. Tested by `spells.test.mjs`.
 - `builds.mjs`: pure logic for swapping prepared spells; the builds are in `builds.json`. Tested by `builds.test.mjs`.
 - `conditions.mjs`: pure logic for conditions and the map ring colors that show them; the state is in `conditions.json` (not committed). Tested by `conditions.test.mjs`.

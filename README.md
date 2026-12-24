@@ -22,6 +22,7 @@ Skeletons are the Extras on your sheet that are named A1, A2, B1 and so on. Othe
 hp                    show everyone
 hurt A1-A5 B2 14      take 14 off each
 hurt A 28             the whole A squad (or: all)
+hurt A1 14 bludg      with a damage type: bludgeoning is doubled (28 each), poison does nothing
 heal A3 12            give HP back; doesn't raise the dead
 undo                  reverse the last hurt or heal
 hit                   with no number: one attack per skeleton that can act (see Conditions)

@@ -58,11 +58,13 @@ export function damageType(word) {
 
 // "A1-A5 14" or "A1-A5 14 bludgeoning": the targets, the amount, and the type if one was given.
 export function splitDamage(words) {
-  const last = words.at(-1) ?? '';
-  if (/^-?\d+$/.test(last)) return { words: words.slice(0, -1), amount: last, type: null };
+  const number = w => /^-?\d+$/.test(w ?? '');
+  const last = words.at(-1);
+  if (number(last)) return { words: words.slice(0, -1), amount: last, type: null };
+  if (!number(words.at(-2))) throw new Error('say how much, like: hurt A1 14 (or hurt A1 14 bludgeoning)');
   const type = damageType(last);
   if (!type) throw new Error(`not a damage type: ${last}`);
-  return { words: words.slice(0, -2), amount: words.at(-2) ?? '', type };
+  return { words: words.slice(0, -2), amount: words.at(-2), type };
 }
 
 // Skeletons take double bludgeoning and are immune to poison.

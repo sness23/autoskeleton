@@ -40,7 +40,7 @@ echo q > /path/in/scratchpad/in
 - Check the attack count equals the number standing. It once showed 89 for 62, because the page announces each roll twice.
 - Saving throws: `save dex 15 A1-A8`, then `hurt failed 28` and `hurt passed 14` **in the same run**, because the program forgets who failed when it closes. If the damage isn't known yet, keep the process open as above.
 - The user's own defenses: `mage` and `shield` use a real spell slot and change AC on the sheet. `shield off` when their next turn starts. After testing, put the slots back: `helper.py self` shows AC and slots, `helper.py slots 1=0` sets how many 1st-level slots are used. Check `self` first, because the user may have cast something themselves.
-- Enemy damage: `hurt A1-A5 14`. Mistakes: `undo`.
+- Enemy damage: `hurt A1-A5 14`, with the type when the DM says it: `hurt A1-A5 14 bludgeoning` takes 28 each, `poison` changes nothing. After a save, type the halved amount; the program doubles that. Mistakes: `undo`.
 - With Faerie Fire or other advantage, `hita`.
 
 ## Changing the army

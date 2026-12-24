@@ -85,3 +85,9 @@ test('skeletons take double bludgeoning and no poison', () => {
   assert.deepEqual(skeletonDamage(14, 'fire'), { amount: 14, note: '' });
   assert.deepEqual(skeletonDamage(14, null), { amount: 14, note: '' });
 });
+
+test('asks for the amount when it is missing', () => {
+  assert.throws(() => splitDamage(['A1']), /say how much, like: hurt A1 14/);
+  assert.throws(() => splitDamage(['A1', 'fire']), /say how much, like: hurt A1 14/);
+  assert.throws(() => splitDamage([]), /say how much, like: hurt A1 14/);
+});
