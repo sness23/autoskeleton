@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pick, hurt, heal, hp, alive, grid, isLabel, formation, guardSpots, parseMove, rollSaves, splitSaves } from './army.mjs';
+import { pick, hurt, heal, hp, alive, grid, isLabel, formation, guardSpots, parseMove, rollSaves, splitSaves, splitDamage, skeletonDamage } from './army.mjs';
 
 const sk = (name, removed = 0, temp = 0) => ({ id: name, name, max: 23, removed, temp });
 const army = ['B2', 'A10', 'A1', 'A2', 'A3', 'B1'].map(n => sk(n));
@@ -67,4 +67,21 @@ test('guard: skips taken squares and leaves those already in place', () => {
   const spots = guardSpots({ x: 0, y: 0 }, four, [{ x: 0, y: 1.2 }], 1);
   assert.deepEqual(spots[0], { x: 1, y: 0 });
   assert.ok(!spots.some(p => p.x === 0 && p.y === 1));
+});
+
+test('reads an optional damage type after the amount', () => {
+  assert.deepEqual(splitDamage(['A1-A5', '14']), { words: ['A1-A5'], amount: '14', type: null });
+  assert.deepEqual(splitDamage(['failed', '28', 'bludgeoning']), { words: ['failed'], amount: '28', type: 'bludgeoning' });
+  assert.deepEqual(splitDamage(['A', '9', 'BLU']), { words: ['A'], amount: '9', type: 'bludgeoning' });
+  assert.throws(() => splitDamage(['A1', '14', 'bludgening']), /not a damage type: bludgening/);
+  assert.throws(() => splitDamage(['A1', '14', 'p']), /not a damage type: p/);
+  assert.throws(() => splitDamage(['A1', '14', 'po']), /not a damage type: po/);
+  assert.equal(splitDamage(['A1', '14', 'poi']).type, 'poison');
+});
+
+test('skeletons take double bludgeoning and no poison', () => {
+  assert.deepEqual(skeletonDamage(14, 'bludgeoning'), { amount: 28, note: 'bludgeoning: skeletons take double, 28 each' });
+  assert.deepEqual(skeletonDamage(14, 'poison'), { amount: 0, note: 'poison: skeletons are immune, nothing changed' });
+  assert.deepEqual(skeletonDamage(14, 'fire'), { amount: 14, note: '' });
+  assert.deepEqual(skeletonDamage(14, null), { amount: 14, note: '' });
 });

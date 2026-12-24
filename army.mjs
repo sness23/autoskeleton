@@ -45,6 +45,33 @@ export function hurt(s, amount) {
 }
 export const heal = (s, amount) => ({ ...s, removed: Math.max(0, s.removed - amount) });
 
+export const DAMAGE_TYPES = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic',
+  'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
+
+// The full name, from the name or a start of it that fits only one type (3 letters at least).
+export function damageType(word) {
+  const w = word.toLowerCase();
+  if (DAMAGE_TYPES.includes(w)) return w;
+  const found = w.length >= 3 ? DAMAGE_TYPES.filter(t => t.startsWith(w)) : [];
+  return found.length === 1 ? found[0] : null;
+}
+
+// "A1-A5 14" or "A1-A5 14 bludgeoning": the targets, the amount, and the type if one was given.
+export function splitDamage(words) {
+  const last = words.at(-1) ?? '';
+  if (/^-?\d+$/.test(last)) return { words: words.slice(0, -1), amount: last, type: null };
+  const type = damageType(last);
+  if (!type) throw new Error(`not a damage type: ${last}`);
+  return { words: words.slice(0, -2), amount: words.at(-2) ?? '', type };
+}
+
+// Skeletons take double bludgeoning and are immune to poison.
+export function skeletonDamage(amount, type) {
+  if (type === 'bludgeoning') return { amount: amount * 2, note: `bludgeoning: skeletons take double, ${amount * 2} each` };
+  if (type === 'poison') return { amount: 0, note: 'poison: skeletons are immune, nothing changed' };
+  return { amount, note: '' };
+}
+
 export function grid(army) {
   const sorted = sortArmy(army);
   const width = Math.max(...sorted.map(s => split(s.name).num));
