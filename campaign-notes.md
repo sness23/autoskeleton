@@ -22,6 +22,16 @@ So far this has been the user trying things out, hosting the session from their 
 
 ## Nezznar
 
+**Who he is (2026-12-24):** Nezznar the Black Spider, a drow wizard with the Drow Lineage. He was the villain in the user's own earlier campaign, where the user was the DM, and now the user plays him here.
+
+**Backstory** (from the DM notes in `~/data/svaults/dnd/npcs/Nezznar.md`):
+- **Early life:** born male in Menzoberranzan, so counted as lesser by the priestesses. He chose to become indispensable, through magic and information, and built a web of spies across the Underdark and the surface: the Black Spider.
+- **The Forge of Spells:** he went after the legendary Forge of Spells in Wave Echo Cave. He hired goblins, made the Redbrands' wizard Glasstaff (Iarno Albrek) his partner, and used two doppelgangers, Vhalak and Vyerith, as his eyes and blade.
+- **Losing everything:** the party killed Glasstaff, his only real friend, and wore his head as a trophy. They cleared Wave Echo Cave, and Vhalak and Vyerith died covering his escape. He fled into the Underdark with only the **Spider Staff**.
+- **Escaping them:** the party beat him more than once, and every time he got away. The first time he used Misty Step and Dash. After that he went invisible, so the party changed their builds to track him better the next time.
+- **Now:** he's alone for the first time in his life. He's cold and patient, but grief and rage are slipping through. That's why the dead serve him now: they can't betray him, and they can't die on him twice.
+- **Habits:** speaks in a silky, venomous voice. Never shows his back, stands in shadow, and touches his chest where Glasstaff used to stand. Fights from behind minions and always keeps a way out.
+
 | | |
 |---|---|
 | AC | 13; 16 with Mage Armor; 21 with Mage Armor and Shield (Cloak of Protection, attuned, since 2026-12-18) |
@@ -37,17 +47,17 @@ So far this has been the user trying things out, hosting the session from their 
 
 **Armor:** War Caster doesn't give armor training, and a wizard can't cast in armor they aren't trained in. So Mage Armor, plus asking the DM for a **Cloak of Protection** (uncommon, +1 AC and saves): AC 16, or 21 with Shield. Bracers of Defense (rare, +2) also work with Mage Armor. Elven Chain (rare) trains you to wear it and gives 16, but replaces Mage Armor.
 
-**Prepared spells (2026-12-20), 15 of 15,** chosen for the next campaign: horror, probably undead, somewhere cold. The sheet lets you tick more than 15, but the rules don't.
+**Prepared spells (2026-12-24): the `poison` build, 15 of 15.** Swap with `build NAME` in `skel.mjs` on a long rest; `build` lists all six builds. The `army` build (Wall of Force, Mooncloak, Dawn, Wall of Fire) is the usual one. The sheet lets you tick more than 15, but the rules don't.
 
 | Level | Spells |
 |---|---|
-| 1 | Mage Armor, Magic Missile, Shield |
-| 2 | Misty Step, Nystul's Magic Aura, Wither and Bloom |
-| 3 | Counterspell, Fireball, Protection from Energy, Summon Undead |
-| 4 | Wall of Fire |
-| 5 | Alustriel's Mooncloak, Dawn, Spirit Lantern, Wall of Force |
+| 1 | Mage Armor, Ray of Sickness, Shield |
+| 2 | Blindness/Deafness, Misty Step, Wither and Bloom |
+| 3 | Counterspell, Fireball, Stinking Cloud, Summon Undead, Syluné's Viper |
+| 4 | Raulothim's Psychic Lance |
+| 5 | Spirit Lantern, Steel Wind Strike, Synaptic Static |
 
-Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and `shield` commands need those spells prepared.
+Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and `shield` commands need Mage Armor and Shield prepared (every build has them).
 
 **Cantrips:** Fire Bolt, Create Bonfire (concentration; from Xanathar's), Mind Sliver, Mage Hand, Prestidigitation, plus Dancing Lights (drow) and Toll the Dead (necromancer).
 
