@@ -52,10 +52,10 @@ So far this has been the user trying things out, hosting the session from their 
 | Level | Spells |
 |---|---|
 | 1 | Mage Armor, Ray of Sickness, Shield |
-| 2 | Blindness/Deafness, Misty Step, Wither and Bloom |
+| 2 | Blindness/Deafness, Misty Step, Web, Wither and Bloom |
 | 3 | Counterspell, Fireball, Stinking Cloud, Summon Undead, Syluné's Viper |
 | 4 | Raulothim's Psychic Lance |
-| 5 | Spirit Lantern, Steel Wind Strike, Synaptic Static |
+| 5 | Spirit Lantern, Synaptic Static |
 
 Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and `shield` commands need Mage Armor and Shield prepared (every build has them).
 
@@ -63,7 +63,7 @@ Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and 
 
 **Damage types against undead and cold:** Grave Power makes Nezznar's necrotic ignore resistance, but not immunity. Undead are nearly all immune to poison, and often can't be charmed or frightened, so Hypnotic Pattern and Hold Person are weak. Cold creatures resist cold. Backups: radiant (Dawn; Sunbeam at level 11), fire (Fire Bolt, Create Bonfire, Fireball, Wall of Fire), force (Magic Missile, Bigby's Hand), psychic (Mind Sliver). Ask the DM whether Grave Power covers the skeletons' Withering Strike necrotic.
 
-- Concentration: Wall of Force, Bigby's Hand, Wall of Fire, Summon Undead, Alustriel's Mooncloak, Create Bonfire. Only one at a time, and without War Caster there's no advantage on the save, so keep skeletons between Nezznar and the enemy.
+- Concentration: Wall of Force, Bigby's Hand, Wall of Fire, Summon Undead, Alustriel's Mooncloak, Web, Stinking Cloud, Create Bonfire. Only one at a time, and without War Caster there's no advantage on the save, so keep skeletons between Nezznar and the enemy.
 - Only two 5th-level slots, and they are also the best Animate Dead casts (7 skeletons each).
 
 **Combo: Nystul's Magic Aura + Spirit Lantern.** Spirit Lantern (5th, no concentration, 10 minutes) collects a soul fragment from each enemy that dies in its 60-foot dim light, up to 5. As a Bonus Action a fragment can do Drain Life (4d8+5 necrotic, CON save for half), Ward Ally (attacks against them have disadvantage), or Repair Undead (an undead heals 4d8+5). Nystul's Mask makes Nezznar or an ally count as undead, so Repair Undead can heal them. Ask the DM whether Undead Vitality then heals Nezznar too.
@@ -103,6 +103,14 @@ Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and 
 - Their saves: STR +0, DEX +3, CON +2, INT -2, WIS -1, CHA -3.
 - An ordinary zombie (from memory, the DM may differ): AC 8, about 15 HP, speed 20 feet, and it can save to stay up at 0 HP unless the hit was a critical. Through a narrow gap they can only come out a few at a time.
 - Orders and the +5 necrotic need the skeletons within 60 feet of Nezznar.
+
+**Web in most builds (2026-12-24).** Web (2nd, concentration) restrains: attacks against the target have advantage, and its own attacks and DEX saves have disadvantage. It's now in army (replacing Magic Missile), poison (replacing Steel Wind Strike), healer (replacing Protection from Energy) and blast (replacing Magic Missile); bigby already had it. It isn't in trap, because Web and Wall of Force both need concentration. In poison it can't run alongside Stinking Cloud, but it works with Ray of Sickness, Syluné's Viper and Psychic Lance. Fire burns the web and anyone stuck in it (2d4).
+
+**Zombie platoon (plan, 2026-12-24).** Zombies grapple, they can't restrain. The combo is **grapple + prone**: one zombie grapples (speed 0), another shoves the target prone. Standing costs half your speed, and half of 0 is 0, so it can't get up. Attacks from within 5 feet have advantage, and its attacks have disadvantage.
+- **About 4 per enemy, 8 to 12 in all:** one grapples, one shoves, two add a second grapple or a backup, otherwise they Slam with advantage. Each grapple is separate, so the enemy spends an action escaping each one. More than 4 crowds the 8 squares around a Medium enemy, and every zombie is one skeleton archer fewer.
+- **Limits:** the grapple or shove DC is only 11 (STR 13, +2), so strong monsters pass it. Medium zombies can only grab up to Large. Speed 20, so send them a round early. Undead Fortitude often keeps them up at 0 HP.
+- **Web does restrain**, so Web plus zombies covers both.
+- `skel.mjs` only knows skeletons. Zombies would need their own saves, no bludgeoning weakness, Undead Fortitude and a Slam.
 
 **Lucky (2026-12-23).** Alert was swapped for Lucky, so the background changed from Criminal to Merchant (INT +2, CON +1). DEX lost Criminal's +1, so on 2026-12-24 point buy moved 2 points from CHA (10 to 8) to DEX (13 to 14), keeping AC. 4 Luck Points a long rest: spend one for advantage on any d20 roll, or to give an attack against Nezznar disadvantage. Best use: concentration saves, since there's no War Caster. Initiative is now +2, with no swap.
 
