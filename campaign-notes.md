@@ -51,7 +51,7 @@ So far this has been the user trying things out, hosting the session from their 
 
 | Level | Spells |
 |---|---|
-| 1 | Mage Armor, Magic Missile, Shield |
+| 1 | Mage Armor, Ray of Sickness, Shield |
 | 2 | Misty Step, Nystul's Magic Aura, Wither and Bloom |
 | 3 | Counterspell, Fireball, Protection from Energy, Summon Undead |
 | 4 | Wall of Fire |
@@ -103,6 +103,8 @@ Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and 
 - Their saves: STR +0, DEX +3, CON +2, INT -2, WIS -1, CHA -3.
 - An ordinary zombie (from memory, the DM may differ): AC 8, about 15 HP, speed 20 feet, and it can save to stay up at 0 HP unless the hit was a critical. Through a narrow gap they can only come out a few at a time.
 - Orders and the +5 necrotic need the skeletons within 60 feet of Nezznar.
+
+**Ray of Sickness + Putrid spirit (2026-12-26).** Ray of Sickness replaced Magic Missile in army. Cast Summon Undead as the **Putrid** spirit. Its Rotting Claw paralyzes a target that has the Poisoned condition until the end of the target's next turn, with **no save**. Ray of Sickness (1st, no concentration, ranged spell attack, 2d8 poison) poisons until the end of your next turn, and the spirit acts right after you, so: Ray, then Claw, same turn. Its Festering Aura also poisons anyone who starts a turn next to it and fails a CON save. Melee hits on a paralyzed target within 5 ft are crits, and attacks have advantage. Doesn't work on creatures immune to poison (undead, constructs, many fiends). The spirit gets half the spell level in attacks (1 at 3rd, 2 at 5th). The sheet has a **Putrid Spirit - Rotting Claw** custom action on the Actions tab: +9 to hit, 1d6+8 slashing (set for 5th; at 3rd it's 1d6+6, at 4th 1d6+7). `skel.mjs` doesn't count its rolls.
 
 **Spider Staff (2026-12-24).** Nezznar carries his old Spider Staff (attuned, quarterstaff). 10 charges, regains 1d6+4 at **dusk**. Web costs 2 charges (DC 15) and Spider Climb 1, with no spell slot and nothing to prepare. If the last charge is spent, roll a d20: on a 1 it crumbles. Hits with it deal +1d6 poison. So Web came back out of army, poison, healer and blast (Magic Missile, Steel Wind Strike, Protection from Energy and Magic Missile are back); only bigby still prepares it. The staff's DC 15 is lower than Nezznar's own 17, so cast Web from a slot when the save really matters. Web (concentration) restrains: advantage against the target, and its attacks and DEX saves have disadvantage. Fire burns it (2d4).
 

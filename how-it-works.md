@@ -137,6 +137,17 @@ Claude Code uses the same debug port, mostly through `helper.py` (Python, needs 
 - **Taken screenshots** of the tab with `Page.captureScreenshot`.
 - **Added, named and deleted Extras**, by working the sheet's own controls (below).
 - **Removed map tokens**, by clicking each one, checking its name and pressing Delete.
+- **Added a custom action** (Putrid Spirit - Rotting Claw), through the page's login (below).
+
+### Adding a custom action
+
+The sheet's own code calls `character-service.dndbeyond.com/character/v5/custom/action`: POST creates, PUT updates, DELETE removes. Use the cobalt token from section 5.
+
+1. `POST custom/action` with `{ characterId, name, actionType: 1 }`. The reply's `data.id` is the new action.
+2. `PUT custom/action` with the whole action object from the character data, plus `characterId`, and the fields filled in. For an attack: `statId` (4 is INT), `isProficient`, `rangeId` (1 melee, 2 ranged), `range`, `diceCount`, `diceType`, `fixedValue`, `damageTypeId` (2 piercing, 3 slashing), `displayAsAttack: true`.
+3. Reload the sheet and read the `.ddbc-combat-attack` row. **The sheet adds the stat modifier to the damage on top of `fixedValue`**, so for 1d6 + 8 with INT +5, `fixedValue` is 3.
+
+`skel.mjs` only counts rolls whose action name is `--action` (default "Skeleton Archers - Volley"), so other custom actions don't get mixed into volleys.
 
 ### Adding a named skeleton to Extras
 
