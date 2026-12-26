@@ -47,15 +47,15 @@ So far this has been the user trying things out, hosting the session from their 
 
 **Armor:** War Caster doesn't give armor training, and a wizard can't cast in armor they aren't trained in. So Mage Armor, plus asking the DM for a **Cloak of Protection** (uncommon, +1 AC and saves): AC 16, or 21 with Shield. Bracers of Defense (rare, +2) also work with Mage Armor. Elven Chain (rare) trains you to wear it and gives 16, but replaces Mage Armor.
 
-**Prepared spells (2026-12-24): the `poison` build, 15 of 15.** Swap with `build NAME` in `skel.mjs` on a long rest; `build` lists all six builds. The `army` build (Wall of Force, Mooncloak, Dawn, Wall of Fire) is the usual one. The sheet lets you tick more than 15, but the rules don't.
+**Prepared spells (2026-12-26): the `army` build, 15 of 15.** Swap with `build NAME` in `skel.mjs` on a long rest; `build` lists all six builds. Army is the usual one for fights. The sheet lets you tick more than 15, but the rules don't.
 
 | Level | Spells |
 |---|---|
-| 1 | Mage Armor, Ray of Sickness, Shield |
-| 2 | Blindness/Deafness, Misty Step, Web, Wither and Bloom |
-| 3 | Counterspell, Fireball, Stinking Cloud, Summon Undead, Syluné's Viper |
-| 4 | Raulothim's Psychic Lance |
-| 5 | Spirit Lantern, Synaptic Static |
+| 1 | Mage Armor, Magic Missile, Shield |
+| 2 | Misty Step, Nystul's Magic Aura, Wither and Bloom |
+| 3 | Counterspell, Fireball, Protection from Energy, Summon Undead |
+| 4 | Wall of Fire |
+| 5 | Alustriel's Mooncloak, Dawn, Spirit Lantern, Wall of Force |
 
 Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and `shield` commands need Mage Armor and Shield prepared (every build has them).
 
@@ -104,7 +104,7 @@ Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and 
 - An ordinary zombie (from memory, the DM may differ): AC 8, about 15 HP, speed 20 feet, and it can save to stay up at 0 HP unless the hit was a critical. Through a narrow gap they can only come out a few at a time.
 - Orders and the +5 necrotic need the skeletons within 60 feet of Nezznar.
 
-**Web in most builds (2026-12-24).** Web (2nd, concentration) restrains: attacks against the target have advantage, and its own attacks and DEX saves have disadvantage. It's now in army (replacing Magic Missile), poison (replacing Steel Wind Strike), healer (replacing Protection from Energy) and blast (replacing Magic Missile); bigby already had it. It isn't in trap, because Web and Wall of Force both need concentration. In poison it can't run alongside Stinking Cloud, but it works with Ray of Sickness, Syluné's Viper and Psychic Lance. Fire burns the web and anyone stuck in it (2d4).
+**Spider Staff (2026-12-24).** Nezznar carries his old Spider Staff (attuned, quarterstaff). 10 charges, regains 1d6+4 at **dusk**. Web costs 2 charges (DC 15) and Spider Climb 1, with no spell slot and nothing to prepare. If the last charge is spent, roll a d20: on a 1 it crumbles. Hits with it deal +1d6 poison. So Web came back out of army, poison, healer and blast (Magic Missile, Steel Wind Strike, Protection from Energy and Magic Missile are back); only bigby still prepares it. The staff's DC 15 is lower than Nezznar's own 17, so cast Web from a slot when the save really matters. Web (concentration) restrains: advantage against the target, and its attacks and DEX saves have disadvantage. Fire burns it (2d4).
 
 **Zombie platoon (plan, 2026-12-24).** Zombies grapple, they can't restrain. The combo is **grapple + prone**: one zombie grapples (speed 0), another shoves the target prone. Standing costs half your speed, and half of 0 is 0, so it can't get up. Attacks from within 5 feet have advantage, and its attacks have disadvantage.
 - **About 4 per enemy, 8 to 12 in all:** one grapples, one shoves, two add a second grapple or a backup, otherwise they Slam with advantage. Each grapple is separate, so the enemy spends an action escaping each one. More than 4 crowds the 8 squares around a Medium enemy, and every zombie is one skeleton archer fewer.
