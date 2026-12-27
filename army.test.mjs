@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pick, hurt, heal, hp, alive, grid, isLabel, formation, guardSpots, parseMove, rollSaves, splitSaves, splitDamage, skeletonDamage, labelOf, kindOf, KINDS, SAVES, damageFor, fortitudeDC, applyFortitude, sortArmy } from './army.mjs';
+import { pick, hurt, heal, hp, alive, grid, isLabel, formation, guardSpots, parseMove, rollSaves, splitSaves, splitDamage, labelOf, kindOf, KINDS, SAVES, damageFor, fortitudeDC, applyFortitude, sortArmy } from './army.mjs';
 
 const sk = (name, removed = 0, temp = 0) => ({ id: name, name, max: 23, removed, temp });
 const army = ['B2', 'A10', 'A1', 'A2', 'A3', 'B1'].map(n => sk(n));
@@ -77,13 +77,6 @@ test('reads an optional damage type after the amount', () => {
   assert.throws(() => splitDamage(['A1', '14', 'p']), /not a damage type: p/);
   assert.throws(() => splitDamage(['A1', '14', 'po']), /not a damage type: po/);
   assert.equal(splitDamage(['A1', '14', 'poi']).type, 'poison');
-});
-
-test('skeletons take double bludgeoning and no poison', () => {
-  assert.deepEqual(skeletonDamage(14, 'bludgeoning'), { amount: 28, note: 'bludgeoning: skeletons take double, 28 each' });
-  assert.deepEqual(skeletonDamage(14, 'poison'), { amount: 0, note: 'poison: skeletons are immune, nothing changed' });
-  assert.deepEqual(skeletonDamage(14, 'fire'), { amount: 14, note: '' });
-  assert.deepEqual(skeletonDamage(14, null), { amount: 14, note: '' });
 });
 
 test('asks for the amount when it is missing', () => {

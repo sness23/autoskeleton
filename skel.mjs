@@ -6,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { parseArgs } from 'node:util';
-import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON } from './volley.mjs';
-import { isLabel, sortArmy, alive, hp, pick, hurt, heal, splitDamage, skeletonDamage, grid, formation, guardSpots, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
+import { newVolley, addRoll, attackResult, summarize, toHitRows, SKELETON, ZOMBIE } from './volley.mjs';
+import { isLabel, labelOf, kindOf, KINDS, damageFor, fortitudeDC, applyFortitude, sortArmy, alive, hp, pick, hurt, heal, splitDamage, grid, formation, guardSpots, parseMove, SAVES, rollSaves, splitSaves } from './army.mjs';
 import { AC_SPELLS, isOn, setSpell } from './spells.mjs';
 import { parseBuild, preparedNames, planBuild, matchBuild, listSpells, swapBuild } from './builds.mjs';
 import { bloodied, hitDiceToRoll, heals, vitalityTarget } from './healing.mjs';
@@ -15,13 +15,15 @@ import { CONDITIONS, DISADVANTAGE, parseCond, addCond, clearCond, clearDead, att
 
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
-  action: { type: 'string', default: 'Skeleton Archers - Volley' },
+  action: { type: 'string', default: 'Skeleton Archers - Volley' }, 'slam-action': { type: 'string', default: 'Zombie Horde - Slam' },
   port: { type: 'string', default: '9222' }, 'map-port': { type: 'string', default: '9223' }, help: { type: 'boolean', short: 'h' },
 } });
 const HELP = `commands:
   hit 62    roll 62 attacks (starts a new volley); plain hit rolls one for each living skeleton
   hita 62   the same, all with advantage
   hitd 62   the same, all with disadvantage
+  slam      the zombies' Slam: one for each living zombie (slam 10 rolls 10; slama, slamd)
+            dmg works on whichever volley you rolled last: finish the skeletons, then the zombies
   dmg 13    13 is the lowest number that hits: roll damage for every hit
   dmg       same, using the last number you gave
   13        just count the hits for 13, without rolling damage
@@ -30,7 +32,8 @@ const HELP = `commands:
   (Enter)   show the list again
   hp        show every skeleton's HP (Extras named A1, A2, B1...)
   hurt A1-A5 B2 14   take 14 HP off each (also: A for a whole squad, or all)
-  hurt A1 14 bludgeoning   add the damage type: bludgeoning is doubled, poison does nothing (bld, poi work)
+  hurt A1 14 bludgeoning   add the damage type: bludgeoning is doubled for skeletons, poison does nothing (bld, poi work)
+  hurt Z1 14 crit    from a critical hit: zombies get no Undead Fortitude save
   heal A3 12         give HP back; doesn't raise the dead
   undo      reverse the last hurt or heal
   save dex 15 A1-A8  roll a saving throw for each; 15 is the DC (str dex con int wis cha)
@@ -61,7 +64,7 @@ const HELP = `commands:
   form save keep     remember where everyone is now, under a name; form keep puts them back
   q         quit
 options: --ac N, --bonus N (to-hit, default ${SKELETON.hitBonus}), --piercing N (added to the d6, default ${SKELETON.dmgBonus}),
-         --necrotic N (per hit, default ${SKELETON.necrotic}), --action NAME,
+         --necrotic N (per hit, default ${SKELETON.necrotic}), --action NAME, --slam-action NAME,
          --port N (sheet's browser, default 9222), --map-port N (map's browser, default 9223)`;
 if (opt.help) { console.log(HELP); process.exit(0); }
 
@@ -131,8 +134,8 @@ const DRAIN = `(() => {
 
 // Button 0 in the action's row is to-hit, button 1 is damage.
 // With a mouse, the dice buttons roll on pointerdown and ignore a plain click().
-const click = which => `(() => {
-  const row = [...document.querySelectorAll('.ddbc-combat-attack')].find(r => r.innerText.includes(${JSON.stringify(opt.action)}));
+const click = (which, action) => `(() => {
+  const row = [...document.querySelectorAll('.ddbc-combat-attack')].find(r => r.innerText.includes(${JSON.stringify(action)}));
   const b = row?.querySelectorAll('button.integrated-dice__container')[${which}];
   if (!b) return false;
   b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0 }));
@@ -140,9 +143,9 @@ const click = which => `(() => {
 })()`;
 
 // Advantage and disadvantage are in the to-hit button's right-click menu, which resets each time it opens.
-const clickWith = choice => `(async () => {
+const clickWith = (choice, action) => `(async () => {
   const until = async f => { for (let i = 0; i < 40; i++) { const x = f(); if (x) return x; await new Promise(r => setTimeout(r, 25)); } };
-  const row = [...document.querySelectorAll('.ddbc-combat-attack')].find(r => r.innerText.includes(${JSON.stringify(opt.action)}));
+  const row = [...document.querySelectorAll('.ddbc-combat-attack')].find(r => r.innerText.includes(${JSON.stringify(action)}));
   const b = row?.querySelectorAll('button.integrated-dice__container')[0];
   if (!b) return false;
   const menu = () => [...document.querySelectorAll('[data-floating-ui-portal]')].find(p => /Roll With/i.test(p.innerText));
@@ -171,10 +174,12 @@ const API = `const token = (await (await fetch('https://auth-service.dndbeyond.c
 async function loadArmy() {
   const extras = await tab.evaluate(`(async () => { ${API}
     const { data: d } = await api('character/' + characterId);
-    return d.creatures.map(c => ({ id: c.id, name: c.name, owner: d.name, ownerId: characterId, removed: c.removedHitPoints ?? 0, temp: c.temporaryHitPoints ?? 0,
+    return d.creatures.map(c => ({ id: c.id, name: c.name, definition: c.definition?.name ?? '', owner: d.name, ownerId: characterId, removed: c.removedHitPoints ?? 0, temp: c.temporaryHitPoints ?? 0,
       max: d.characterValues.find(v => v.typeId === 43 && String(v.valueId) === String(c.id))?.value ?? c.definition.averageHitPoints }));
   })()`);
-  const army = sortArmy(extras.filter(s => isLabel(s.name)));
+  // name is the label (A1), full is the name on the sheet (A1 Nosk), kind is skeleton or zombie.
+  const army = sortArmy(extras.filter(s => isLabel(s.name) && kindOf(s.definition))
+    .map(({ definition, ...s }) => ({ ...s, name: labelOf(s.name), full: s.name, kind: kindOf(definition) })));
   if (!army.length) throw new Error('no skeletons yet: name your Extras A1, A2, B1...');
   return army;
 }
@@ -193,18 +198,35 @@ async function changeHp(words, change) {
   else throw new Error('heal takes no damage type');
   const typed = int(parsed.amount);
   if (typed < 1) throw new Error('the amount must be 1 or more');
-  const { amount, note } = skeletonDamage(typed, parsed.type);
   // Always start from the saved HP, since it can also be edited on the sheet.
   const army = await loadArmy();
-  const before = (await resolve(army, parsed.words)).filter(s => hp(s) > 0);
-  if (!before.length) throw new Error('those are already destroyed');
-  if (note) console.log('  ' + note);
-  if (!amount) return;
-  const after = before.map(s => change(s, amount));
+  const targets = (await resolve(army, parsed.words)).filter(s => hp(s) > 0);
+  if (!targets.length) throw new Error('those are already destroyed');
+  const amountFor = s => change === hurt ? damageFor(s.kind, typed, parsed.type) : typed;
+  const kinds = [...new Set(targets.map(s => s.kind))];
+  if (parsed.type === 'poison') console.log(`  poison: ${kinds.length > 1 ? 'skeletons and zombies are' : kinds[0] + 's are'} immune, nothing changed`);
+  else if (parsed.type === 'bludgeoning' && kinds.includes('skeleton')) console.log(`  bludgeoning: skeletons take double, ${typed * 2} each`);
+  const before = targets.filter(s => amountFor(s) > 0);
+  if (!before.length) return;
+  let after = before.map(s => change(s, amountFor(s)));
+  // Undead Fortitude: zombies this dropped to 0 roll a CON save, all in one throw.
+  const saving = change === hurt ? after.map((s, i) => fortitudeDC(before[i], s, amountFor(before[i]), parsed.type, parsed.crit)) : [];
+  const savers = saving.filter(dc => dc !== null).length;
+  const fortitude = [];
+  if (savers) {
+    const dice = await throwDice(savers);
+    after = after.map((s, i) => {
+      if (saving[i] === null) return s;
+      const r = applyFortitude(s, dice.shift(), saving[i]);
+      fortitude.push(`${s.full}: Undead Fortitude ${r.total} vs DC ${saving[i]}, ${r.saved ? 'stays up at 1 HP' : 'destroyed'}`);
+      return r.s;
+    });
+  }
   const state = loadConditions(army);
   undoStack.push(undoEntry(before, state, after.filter(s => hp(s) === 0).map(s => s.name)));
   await saveHp(after);
   console.log('  ' + after.map((s, i) => `${s.name} ${hp(before[i])}>${hp(s) || 'DESTROYED'}`).join('   '));
+  for (const line of fortitude) console.log('  ' + line);
   await afterDeaths(after.filter(s => hp(s) === 0), state);
   await showArmy();
 }
@@ -216,6 +238,7 @@ const undoEntry = (skeletons, state, dead, self = null) => ({ skeletons, conditi
 // The dead lose their conditions and get a red ring.
 async function afterDeaths(dead, state) {
   if (!dead.length) return;
+  for (const s of dead) if (s.full && s.full !== s.name) console.log(`  ${s.full} falls again`);
   state = clearDead(state, dead.map(s => s.name));
   saveConditions(state);
   await syncRings(await loadArmy(), state);
@@ -381,11 +404,14 @@ async function rollSave(words) {
   const army = await loadArmy();
   const who = (await resolve(army, words)).filter(s => hp(s) > 0);
   if (!who.length) throw new Error('those are already destroyed');
-  const bonus = SAVES[ability];
+  const bonus = s => KINDS[s.kind].saves[ability];
+  const sign = n => n < 0 ? String(n) : '+' + n;
+  const kinds = [...new Set(who.map(s => s.kind))];
+  const shown = kinds.length > 1 ? kinds.map(k => `${k}s ${sign(KINDS[k].saves[ability])}`).join(', ') : sign(KINDS[kinds[0]].saves[ability]);
   // Paralyzed, stunned and unconscious skeletons fail STR and DEX saves without rolling.
   const auto = new Set(autoFails(who.map(s => s.name), loadConditions(army), ability));
   const rollers = who.filter(s => !auto.has(s.name));
-  console.log(`  ${ability.toUpperCase()} save ${bonus < 0 ? bonus : '+' + bonus}${dc === null ? '' : `, DC ${dc}`}${mode ? `, ${mode === 'adv' ? 'advantage' : 'disadvantage'}` : ''}: throwing for ${rollers.length}${auto.size ? `, ${auto.size} fail without rolling` : ''}...`);
+  console.log(`  ${ability.toUpperCase()} save ${shown}${dc === null ? '' : `, DC ${dc}`}${mode ? `, ${mode === 'adv' ? 'advantage' : 'disadvantage'}` : ''}: throwing for ${rollers.length}${auto.size ? `, ${auto.size} fail without rolling` : ''}...`);
   const rolls = rollers.length ? rollSaves(rollers, await throwDice(rollers.length * (mode ? 2 : 1)), bonus, mode) : [];
   for (const name of auto) rolls.push({ name, die: null, total: -Infinity, auto: true });
   lastSave = { rolls, ...(dc === null ? {} : splitSaves(rolls, dc)) };
@@ -537,7 +563,7 @@ async function placeOnMap(words) {
     if (!todo.length) return console.log('  nothing to add: they are already on the map or destroyed');
     await map.send('Page.bringToFront');
     for (const s of todo) {
-      await map.evaluate(addToken(s.name, s.owner));
+      await map.evaluate(addToken(s.full, s.owner));
       let ok = false;
       for (let i = 0; i < 20 && !ok; i++) { await sleep(250); ok = (await placed()).has(String(s.id)); }
       if (!ok) throw new Error(`pressed + for ${s.name} but it did not appear, so stopping`);
@@ -661,7 +687,8 @@ async function dragTo(map, chosen, spots, tokens, square) {
     // Select it and check the name in its menu before dragging, so nobody else's token gets moved.
     await mouse('mouseMoved', from); await sleep(80);
     await mouse('mousePressed', from, left); await mouse('mouseReleased', from, left); await sleep(350);
-    const title = await menuName(map);
+    // The token may show the bare label or the full name.
+    const title = labelOf(await menuName(map));
     if (title !== s.name) {
       // D&D Beyond sometimes puts two new tokens on one square. If the top one is also ours to move, move it first.
       const top = todo.find(o => o.s.name === title && near(tokens[o.s.id], tokens[s.id]) && free(o));
@@ -765,13 +792,13 @@ async function closeMenu(map) {
 // Puts one ring on a token, or takes it off (color null). Checks the name in its menu first.
 async function setRing(map, s, at, color) {
   const mouse = mouseOn(map);
-  if (await menuName(map) !== s.name) await closeMenu(map);
-  for (let i = 0; i < 3 && await menuName(map) !== s.name; i++) {
+  if (labelOf(await menuName(map)) !== s.name) await closeMenu(map);
+  for (let i = 0; i < 3 && labelOf(await menuName(map)) !== s.name; i++) {
     await mouse('mouseMoved', at); await sleep(80);
     await mouse('mousePressed', at, LEFT); await mouse('mouseReleased', at, LEFT); await sleep(600);
   }
   // Don't say what was selected instead: it could be something the DM hid.
-  if (await menuName(map) !== s.name) throw new Error('could not select it');
+  if (labelOf(await menuName(map)) !== s.name) throw new Error('could not select it');
   const label = color ? `Add a ${color} ring to the token` : 'Remove the color ring from the token';
   const p = await map.evaluate(`(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -978,20 +1005,26 @@ async function undo() {
 }
 
 // --- Output -----------------------------------------------------------------
+// Skeletons use rules (which the options can change); zombies use ZOMBIE, with the same AC and necrotic.
+const unitRules = unit => unit === 'zombie' ? { ac: rules.ac, hitBonus: ZOMBIE.hitBonus, dmgBonus: ZOMBIE.dmgBonus, necrotic: rules.necrotic } : rules;
+const ACTION = { skeleton: opt.action, zombie: opt['slam-action'] };
+const unitOf = action => action === opt['slam-action'] ? 'zombie' : action === opt.action ? 'skeleton' : null;
+
 function report(list = true) {
   lastRoll = 0;
-  const s = summarize(volley, rules);
+  const s = summarize(volley, unitRules(volley.unit));
   if (!s.attacks && !s.rolled) return console.log('  (no rolls yet)');
   if (list && s.attacks && !s.rolled) {
     console.log('\n  TO HIT   COUNT   DAMAGE ROLLS');
-    for (const r of toHitRows(volley, rules.hitBonus))
+    for (const r of toHitRows(volley, unitRules(volley.unit).hitBonus))
       console.log(`  ${r.label.padStart(6)}   ${String(r.count).padStart(5)}   ${String(r.damageRolls ?? 'miss').padStart(12)}`);
     if (s.hits === null) console.log('\n  Type dmg and the lowest number that hits, like: dmg 13');
+    if (volley.unit === 'zombie') console.log('  Grapple or shove instead: the target makes a STR or DEX save against DC 11.');
   }
   if (s.hits !== null && s.attacks)
     console.log(`\n  AC ${rules.ac}: ${s.hits} of ${s.attacks} hit, ${s.crits} crits. Damage rolls: ${s.rolled} of ${s.needed}`);
   if (s.rolled) {
-    console.log(`  PIERCING ${s.piercing}   NECROTIC ${s.necrotic}   TOTAL ${s.total}`);
+    console.log(`  ${volley.unit === 'zombie' ? 'BLUDGEONING' : 'PIERCING'} ${s.piercing}   NECROTIC ${s.necrotic}   TOTAL ${s.total}`);
     if (s.ignored) console.log(`  (${s.ignored} surplus damage rolls ignored)`);
   }
 }
@@ -1009,18 +1042,19 @@ function take(messages) {
         continue;
       }
     }
-    if (m.data?.action !== opt.action || Number(m.dateTime) < started || seen.has(id)) continue;
+    const unit = unitOf(m.data?.action);
+    if (!unit || Number(m.dateTime) < started || seen.has(id)) continue;
     seen.add(id);
     for (const r of m.data.rolls) {
-      const roll = { type: r.rollType, total: r.result.total, constant: r.result.constant, kind: r.rollKind, dice: r.result.values };
+      const roll = { type: r.rollType, total: r.result.total, constant: r.result.constant, kind: r.rollKind, dice: r.result.values, unit };
       if (roll.type !== 'to hit' && roll.type !== 'damage') continue;
-      if (roll.type === 'to hit' && volley.damage.length) console.log('\n--- new volley ---');
+      if ((roll.type === 'to hit' && volley.damage.length) || unit !== volley.unit) console.log(`\n--- new volley${unit === volley.unit ? '' : ` (${unit}s)`} ---`);
       volley = addRoll(volley, roll);
       lastRoll = Date.now();
       if (roll.type === 'to hit') {
-        const a = attackResult(roll, Infinity, rules.hitBonus);
+        const a = attackResult(roll, Infinity, unitRules(unit).hitBonus);
         console.log(`#${volley.attacks.length} to hit ${a.total}${a.crit ? ' CRIT' : a.nat === 1 ? ' (nat 1)' : ''}${/advantage/.test(roll.kind) ? `   ${roll.kind}: ${roll.dice.join(', ')}` : ''}`);
-      } else console.log(`#${volley.damage.length} damage d6: ${roll.total - roll.constant}`);
+      } else console.log(`#${volley.damage.length} damage ${unit === 'zombie' ? 'd8' : 'd6'}: ${roll.total - roll.constant}`);
     }
   }
   // Wait for a pause, so a burst of rolls prints one list.
@@ -1031,7 +1065,7 @@ function take(messages) {
 let clicking = false;
 let tab = await findSheet().catch(e => { console.error(e.message); process.exit(1); });
 await tab.evaluate(DRAIN);
-console.log(`Watching "${opt.action}": +${rules.hitBonus} to hit, 1d6+${rules.dmgBonus} piercing, ${rules.necrotic} necrotic. Type ? for commands.`);
+console.log(`Watching "${opt.action}": +${rules.hitBonus} to hit, 1d6+${rules.dmgBonus} piercing, ${rules.necrotic} necrotic; and "${opt['slam-action']}": +${ZOMBIE.hitBonus}, 1d8+${ZOMBIE.dmgBonus} bludgeoning. Type ? for commands.`);
 
 let lost = false;
 async function poll() {
@@ -1054,7 +1088,8 @@ async function clickMany(which, n, choice) {
   const waitFor = async target => { for (let i = 0; i < 60 && count() < target; i++) await sleep(250); };
   await tab.send('Page.bringToFront'); // hidden tabs may not finish dice rolls
   for (let i = 0; i < n; i++) {
-    if (!await tab.evaluate(choice ? clickWith(choice) : click(which))) throw new Error(`cannot see the "${opt.action}" buttons; open the Actions tab on the sheet (no tabs? zoom the browser out)`);
+    const action = ACTION[volley.unit];
+    if (!await tab.evaluate(choice ? clickWith(choice, action) : click(which, action))) throw new Error(`cannot see the "${action}" buttons; open the Actions tab on the sheet (no tabs? zoom the browser out)`);
     if (i === 0) {
       await waitFor(before + 1);
       if (count() === before) throw new Error('pressed the button once but no roll appeared, so stopping');
@@ -1074,21 +1109,23 @@ async function rollMany(which, n, choice) {
 }
 
 const HIT = { hit: undefined, hita: 'advantage', hitd: 'disadvantage' };
+const SLAM = { slam: undefined, slama: 'advantage', slamd: 'disadvantage' };
 
 // One attack for each living skeleton that can act. Conditions that give disadvantage roll separately,
 // in the same volley; with hita the two cancel, so those roll flat.
-async function hitAll(cmd) {
-  const army = alive(await loadArmy());
-  if (!army.length) throw new Error('no skeletons standing');
+async function hitAll(cmd, unit) {
+  const army = alive(await loadArmy()).filter(s => s.kind === unit);
+  if (!army.length) throw new Error(`no ${unit}s standing`);
+  const MODE = unit === 'zombie' ? SLAM : HIT;
   const state = loadConditions(army);
   const g = attackGroups(army.map(s => s.name), state);
   if (!g.flat.length && !g.dis.length) throw new Error(`nobody can attack (${why(g.out, state, c => CONDITIONS[c] === 'grey')})`);
-  const disMode = cmd === 'hita' ? undefined : 'disadvantage';
-  volley = newVolley();
+  const disMode = MODE[cmd] === 'advantage' ? undefined : 'disadvantage';
+  volley = newVolley(unit);
   console.log(`--- new volley --- ${g.flat.length} attack${g.dis.length ? `, ${g.dis.length} with disadvantage (${why(g.dis, state, c => DISADVANTAGE.includes(c))})` : ''}${g.out.length ? `, ${g.out.length} can't act (${why(g.out, state, c => CONDITIONS[c] === 'grey')})` : ''}`);
   clicking = true;
   try {
-    if (g.flat.length) await clickMany(0, g.flat.length, HIT[cmd]);
+    if (g.flat.length) await clickMany(0, g.flat.length, MODE[cmd]);
     if (g.dis.length) await clickMany(0, g.dis.length, disMode);
   } finally { clicking = false; }
   report();
@@ -1105,20 +1142,21 @@ async function command(line) {
   if (!cmd) return report();
   if (/^\d+$/.test(cmd)) { rules.ac = int(cmd); return report(false); }
   if (cmd === 'ac') { rules.ac = arg ? int(arg) : null; return report(!arg); }
-  if (cmd === 'new') { volley = newVolley(); return console.log('--- new volley ---'); }
-  if (cmd in HIT) {
+  if (cmd === 'new') { volley = newVolley(volley.unit); return console.log('--- new volley ---'); }
+  if (cmd in HIT || cmd in SLAM) {
+    const unit = cmd in SLAM ? 'zombie' : 'skeleton', MODE = cmd in SLAM ? SLAM : HIT;
     if (shieldUp) console.log('  Shield is still on; if your new turn has started, type: shield off');
-    if (!arg) return hitAll(cmd);
+    if (!arg) return hitAll(cmd, unit);
     const n = int(arg);
-    if (n < 1) throw new Error('give a number of attacks, like: hit 40');
-    volley = newVolley(); console.log('--- new volley ---');
-    return rollMany(0, n, HIT[cmd]);
+    if (n < 1) throw new Error(`give a number of attacks, like: ${cmd} 40`);
+    volley = newVolley(unit); console.log(`--- new volley${unit === 'zombie' ? ' (zombies)' : ''} ---`);
+    return rollMany(0, n, MODE[cmd]);
   }
   if (cmd === 'dmg') {
     if (arg) rules.ac = int(arg);
     if (rules.ac === null) throw new Error('add the lowest number that hits, like: dmg 13');
     if (!volley.attacks.length) throw new Error('roll the attacks first, like: hit 62');
-    const s = summarize(volley, rules);
+    const s = summarize(volley, unitRules(volley.unit));
     if (s.rolled >= s.needed) return report(false);
     return rollMany(1, s.needed - s.rolled);
   }

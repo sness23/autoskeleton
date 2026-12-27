@@ -91,13 +91,6 @@ export function applyFortitude(s, die, dc) {
   return { s: saved ? { ...s, removed: s.max - 1 } : s, total, saved };
 }
 
-// Skeletons take double bludgeoning and are immune to poison.
-export function skeletonDamage(amount, type) {
-  if (type === 'bludgeoning') return { amount: amount * 2, note: `bludgeoning: skeletons take double, ${amount * 2} each` };
-  if (type === 'poison') return { amount: 0, note: 'poison: skeletons are immune, nothing changed' };
-  return { amount, note: '' };
-}
-
 export function grid(army) {
   const sorted = sortArmy(army);
   const width = Math.max(...sorted.map(s => split(s.name).num));

@@ -12,21 +12,26 @@ node skel.mjs
 2. Ask the DM "does a 22 hit?" and read down to find the lowest number that hits.
 3. `dmg 13` (if that number is 13) rolls damage for every hit and shows piercing, necrotic and total.
 
+**Zombies:** `slam` rolls the "Zombie Horde - Slam" action once for each living zombie (`slam 10` rolls 10; `slama`, `slamd`). Then `dmg 9` works the same, with 1d8+1 bludgeoning and the necrotic per hit. `dmg` works on whichever volley you rolled last, so finish the skeletons (`hit`, ask, `dmg`), then the zombies. `hit` rolls only skeletons.
+
 `dmg` alone reuses the last number. `13` alone just counts the hits. `new` starts a new volley, `ac` forgets the number, Enter shows the list again, `q` quits. Up and down arrows recall earlier commands (kept in `~/.skel_history`). Ctrl-C stops a volley partway.
 
 ### Skeleton HP
 
-Skeletons are the Extras on your sheet that are named A1, A2, B1 and so on. Other Extras are ignored.
+The army is the Skeleton and Zombie Extras on your sheet whose names start with a label: A1, A2, B1, Z1, and so on. A name can follow the label, like "A1 Nosk" or "Z1 Glasstaff"; commands always use the label. Other Extras are ignored. `roster.json` holds the names, and `python3 helper.py rename` puts them on the sheet.
 
 ```
 hp                    show everyone
 hurt A1-A5 B2 14      take 14 off each
 hurt A 28             the whole A squad (or: all)
-hurt A1 14 bld        with a damage type: bludgeoning is doubled (28 each), poison does nothing
+hurt A1 14 bld        with a damage type: bludgeoning is doubled for skeletons (28 each), poison does nothing
+hurt Z1 14 crit       from a critical hit: no Undead Fortitude save
 heal A3 12            give HP back; doesn't raise the dead
 undo                  reverse the last hurt or heal
 hit                   with no number: one attack per skeleton that can act (see Conditions)
 ```
+
+When damage drops a zombie to 0, it rolls Undead Fortitude (CON +3 against 5 + the damage) and stays at 1 HP on a success, unless the damage was radiant or a crit.
 
 HP is saved to your D&D Beyond character. An open sheet shows the old numbers until you reload it. `undo` is forgotten when you quit.
 
@@ -42,7 +47,7 @@ hurt passed 14         half to those who passed, if the spell says so
 
 Add `adv` or `dis` at the end for advantage or disadvantage. If the DM doesn't give the DC, leave it out (`save dex A1-A8`), read out the totals, then type `dc 15`. Destroyed skeletons don't roll. `failed` and `passed` mean the last save, until you roll another or quit.
 
-Bonuses: STR +0, DEX +3, CON +2, INT -2, WIS -1, CHA -3. In the Game Log it shows as one big d20 roll, and who sees it depends on the dice tray's "Rolling to" setting.
+Bonuses: skeletons STR +0, DEX +3, CON +2, INT -2, WIS -1, CHA -3; zombies STR +1, DEX -2, CON +3, INT -4, WIS +0, CHA -3. In the Game Log it shows as one big d20 roll, and who sees it depends on the dice tray's "Rolling to" setting.
 
 ### Conditions and rings
 

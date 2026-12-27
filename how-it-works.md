@@ -86,12 +86,14 @@ If a sheet's broker has no `gameId`, it isn't linked to the campaign and its rol
 
 This part is ordinary arithmetic in `volley.mjs`, with no D&D Beyond involved. The sheet's bonuses are wrong for a skeleton, so the program recovers the die as `total - constant` and adds the skeleton's own bonuses. That's why the Game Log and the program show different totals.
 
+Two custom actions are watched: "Skeleton Archers - Volley" (`--action`) and "Zombie Horde - Slam" (`--slam-action`). Each roll is tagged with its unit by the message's `action` name. One volley is open at a time and knows its unit: a roll of the other unit starts a new volley, and `dmg` uses that unit's numbers (`SKELETON` or `ZOMBIE`; the slam's die is a d8).
+
 ## 5. Skeleton HP
 
 `hp`, `hurt`, `heal` and `undo` don't press buttons. They run the same web requests the sheet makes, from inside the page:
 
 1. `POST https://auth-service.dndbeyond.com/v1/cobalt-token` uses the page's login to get a short-lived token. It stays in the page and is never returned to the program.
-2. `GET https://character-service.dndbeyond.com/character/v5/character/<id>` returns the Extras under `creatures`. Max HP is the `characterValues` entry with `typeId` 43 and the creature's id as `valueId`, or else the creature's `definition.averageHitPoints`.
+2. `GET https://character-service.dndbeyond.com/character/v5/character/<id>` returns the Extras under `creatures`. The program keeps those whose name starts with a label (`A1`, or `A1 Nosk`) and whose `definition.name` is a Skeleton or Zombie. Inside the program `name` is the label and `full` is the sheet's name; map tokens are matched by the label at the start of their name, so they work before and after renaming. Max HP is the `characterValues` entry with `typeId` 43 and the creature's id as `valueId`, or else the creature's `definition.averageHitPoints`.
 3. `PUT https://character-service.dndbeyond.com/character/v5/creature/hp` saves one skeleton:
    ```json
    {"characterId": 1, "id": 2, "removedHitPoints": 5, "temporaryHitPoints": 0}

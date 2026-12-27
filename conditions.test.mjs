@@ -16,7 +16,7 @@ test('cond words', () => {
   assert.deepEqual(parseCond(['off', 'prone']), { off: true, cond: 'prone', who: ['all'] });
   assert.deepEqual(parseCond(['off', 'prone', 'A']), { off: true, cond: 'prone', who: ['A'] });
   assert.throws(() => parseCond(['prone']), /which skeletons/);
-  assert.throws(() => parseCond(['poisoned', 'A1']), /can't be poisoned/);
+  assert.throws(() => parseCond(['poisoned', 'A1']), /skeletons and zombies can't be poisoned/);
   assert.throws(() => parseCond(['sleepy', 'A1']), /prone/); // the error lists the conditions
 });
 test('adding and clearing', () => {

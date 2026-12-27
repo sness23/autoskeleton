@@ -42,12 +42,16 @@ echo q > /path/in/scratchpad/in
 - The user's own defenses: `mage` and `shield` use a real spell slot and change AC on the sheet. `shield off` when their next turn starts. After testing, put the slots back: `helper.py self` shows AC and slots, `helper.py slots 1=0` sets how many 1st-level slots are used. Check `self` first, because the user may have cast something themselves.
 - Enemy damage: `hurt A1-A5 14`, with the type when the DM says it: `hurt A1-A5 14 bludgeoning` (or `bld`) takes 28 each, `poison` changes nothing. After a save, type the halved amount; the program doubles that. Mistakes: `undo`.
 - With Faerie Fire or other advantage, `hita`.
+- **Zombies:** `slam` (`slama`, `slamd`) rolls one Slam per living zombie; `dmg N` then uses zombie numbers. One volley is open at a time, so do the skeletons first (`hit`, table, `dmg`), then the zombies (`slam`, table, `dmg`). Grapple and shove aren't rolled: the target saves against DC 11.
+- **Names:** Extras are named "A1 Nosk" from `roster.json`; commands use the label. Check renames with `python3 helper.py rename --dry` before `rename`.
 
 ## Changing the army
 
 | Job | Command |
 |---|---|
 | Add skeletons | `python3 helper.py add E9 E10` |
+| Add zombies | `python3 helper.py add --zombie Z1 Z2` (Max HP 25) |
+| Name them from the roster | `python3 helper.py rename --dry`, then `python3 helper.py rename` |
 | Put them on the map | `map E9-E10` in `skel.mjs` |
 | Move some of them | `move C2 up 3`, `move A left 2 down 1`, `move back` in `skel.mjs` |
 | Surround the user's character | `guard`, or `guard A` for one squad, in `skel.mjs` |

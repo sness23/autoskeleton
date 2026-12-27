@@ -18,7 +18,7 @@ export function ringFor(conds, dead) {
 
 function condition(word) {
   const c = word.toLowerCase();
-  if (IMMUNE.includes(c)) throw new Error("skeletons can't be poisoned or exhausted");
+  if (IMMUNE.includes(c)) throw new Error("skeletons and zombies can't be poisoned or exhausted");
   if (!Object.hasOwn(CONDITIONS, c)) throw new Error(`no condition called ${word}; use one of: ${Object.keys(CONDITIONS).join(', ')}`);
   return c;
 }
