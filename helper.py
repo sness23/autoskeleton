@@ -215,8 +215,11 @@ def rename(dry):
               // Everything about this creature except its name, to check the PUT changed nothing else.
               const rest = d => { const x = d.creatures.find(x => String(x.id) === String(c.id)); if (!x) return null; const { name, ...other } = x;
                 return JSON.stringify([other, d.characterValues.filter(v => String(v.valueId) === String(c.id))]); };
-              const was = rest(await character());
-              const body = c.shape === 'flat' ? { characterId, id: c.id, name: c.name } : { characterId, id: c.id, properties: { name: c.name } };
+              const before = await character(), was = rest(before);
+              const x = before.creatures.find(x => String(x.id) === String(c.id));
+              // groupId is required (a 400 says so without it); description is sent back unchanged.
+              const keep = { groupId: x.groupId, description: x.description };
+              const body = c.shape === 'flat' ? { characterId, id: c.id, ...keep, name: c.name } : { characterId, id: c.id, ...keep, properties: { name: c.name } };
               const r = await fetch('https://character-service.dndbeyond.com/character/v5/creature', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
               if (!r.ok) return 'D&D Beyond said ' + r.status;
               const now = await character();

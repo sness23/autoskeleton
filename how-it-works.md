@@ -153,7 +153,7 @@ The sheet's own code calls `character-service.dndbeyond.com/character/v5/custom/
 
 ### Renaming an Extra
 
-The sheet's code saves a creature's details with `PUT character-service.dndbeyond.com/character/v5/creature`. Its Redux action is `character.CREATURE_DATA_SET` with payload `{ id, properties }` (found 2026-12-26 in the sheet's scripts, next to `creature/hp`, `creature/status`, and POST/DELETE `creature` for adding and removing). `helper.py rename` tries the body `{ characterId, id, name }` first, then `{ characterId, id, properties: { name } }`, reads the name back, and keeps whichever worked. Update this paragraph with the one that works.
+The sheet's code saves a creature's details with `PUT character-service.dndbeyond.com/character/v5/creature`. Its Redux action is `character.CREATURE_DATA_SET` with payload `{ id, properties }` (found 2026-12-26 in the sheet's scripts, next to `creature/hp`, `creature/status`, and POST/DELETE `creature` for adding and removing). The body that works (2026-12-26) is `{ characterId, id, groupId, description, name }`: without `groupId` D&D Beyond answers 400 "Missing required field: groupId". `helper.py rename` sends `groupId` and `description` back unchanged, then checks the whole creature afterwards and stops if anything but the name changed. It still has a `{ properties: { name } }` fallback.
 
 ### Adding a named skeleton to Extras
 
