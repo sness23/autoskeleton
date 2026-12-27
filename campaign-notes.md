@@ -21,6 +21,41 @@ So far this has been the user trying things out, hosting the session from their 
 - On the map they were last packed around Nezznar with `guard`, at column 1, row 2. Four were standing on the tent.
 - `form keep` sends them back to five squads inside the walls.
 
+### Animate Dead per slot (zombies or skeletons)
+
+Full write-up, with maintenance explained: `animate-dead.md`.
+
+Undead Thralls casts it one level higher. Each cast either makes new undead or keeps control of ones you have.
+
+| You spend | Counts as | New zombies | or Keep control of |
+|---|---|---|---|
+| 3rd-level slot | 4th | 3 | 6 |
+| 4th-level slot | 5th | 5 | 8 |
+| 5th-level slot | 6th | 7 | 10 |
+| Free Thralls cast (once a day) | 4th | 3 | 6 |
+
+| A full day | Casts | New | Keep |
+|---|---|---|---|
+| 3rd-level slots | 3 | 9 | 18 |
+| 4th-level slots | 3 | 15 | 24 |
+| 5th-level slots | 2 | 14 | 20 |
+| Free Thralls cast | 1 | 3 | 6 |
+| Arcane Recovery (one 5th) | 1 | 7 | 10 |
+| **Total** | **10** | **48** | **78** |
+
+Slot by slot, like the sheet's slot boxes (new zombies, or keep in brackets):
+
+| Slot level | Slot 1 | Slot 2 | Slot 3 | Total |
+|---|---|---|---|---|
+| 3rd | 3 (6) | 3 (6) | 3 (6) | 9 (18) |
+| 4th | 5 (8) | 5 (8) | 5 (8) | 15 (24) |
+| 5th | 7 (10) | 7 (10) | | 14 (20) |
+| Free Thralls cast | 3 (6) | | | 3 (6) |
+| Arcane Recovery | 7 (10) | | | 7 (10) |
+| **All** | | | | **48 (78)** |
+
+Keeping all 70: both 5ths, all three 4ths, two 3rds, the free cast and Arcane Recovery (20 + 24 + 12 + 6 + 10 = 72), which leaves one 3rd-level slot. Casting takes 1 minute, so it's done before a fight.
+
 ## Nezznar
 
 **Who he is (2026-12-24):** Nezznar the Black Spider, a drow wizard with the Drow Lineage. He was the villain in the user's own earlier campaign, where the user was the DM, and now the user plays him here.
