@@ -47,15 +47,15 @@ So far this has been the user trying things out, hosting the session from their 
 
 **Armor:** War Caster doesn't give armor training, and a wizard can't cast in armor they aren't trained in. So Mage Armor, plus asking the DM for a **Cloak of Protection** (uncommon, +1 AC and saves): AC 16, or 21 with Shield. Bracers of Defense (rare, +2) also work with Mage Armor. Elven Chain (rare) trains you to wear it and gives 16, but replaces Mage Armor.
 
-**Prepared spells (2026-12-26): the `main` build, 15 of 15.** `main` is the user's everyday list, tailored from army: Mirror Image and Hold Monster in, Nystul's Magic Aura and Protection from Energy out. Swap with `build NAME` in `skel.mjs` on a long rest; `build` lists all seven builds. To change main, tick spells on the sheet and `build save main`. The sheet's counter says 15; it lets you tick a 16th (shown in a different color), but that's over the limit. 16 at level 11.
+**Prepared spells (2026-12-26): the `main` build, 15 of 15.** `main` is the user's everyday list, tailored from army to keep concentration down to 4 (Summon Undead, Wall of Force, Mooncloak, Greater Invisibility); hold only one per fight. Changed 2026-12-26: Psychic Lance, Synaptic Static and Greater Invisibility replaced Hold Monster, Dawn and Wall of Fire. Swap with `build NAME` in `skel.mjs` on a long rest; `build` lists all seven builds. To change main, tick spells on the sheet and `build save main`. The sheet's counter says 15; it lets you tick a 16th (shown in a different color), but that's over the limit. 16 at level 11.
 
 | Level | Spells |
 |---|---|
 | 1 | Mage Armor, Ray of Sickness, Shield |
 | 2 | Mirror Image, Misty Step, Wither and Bloom |
 | 3 | Counterspell, Fireball, Summon Undead |
-| 4 | Wall of Fire |
-| 5 | Alustriel's Mooncloak, Dawn, Hold Monster, Spirit Lantern, Wall of Force |
+| 4 | Greater Invisibility, Raulothim's Psychic Lance |
+| 5 | Alustriel's Mooncloak, Spirit Lantern, Synaptic Static, Wall of Force |
 
 Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and `shield` commands need Mage Armor and Shield prepared (every build has them).
 
