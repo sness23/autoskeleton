@@ -5,6 +5,8 @@
   helper.py shot sheet|map F    save a screenshot to F
   helper.py spells              list the spellbook, with prepared spells marked
   helper.py add E9 E10 ...      create skeletons on the sheet (Max HP 23, or --hp N)
+  helper.py add --zombie Z1 ... create zombies instead (Max HP 25)
+  helper.py rename [--dry]      name everyone from roster.json, like "A1 Mosk" (--dry only shows what would change)
   helper.py remove E9 E10 ...   DELETE skeletons from the sheet
   helper.py unmap E9 E10 ...    remove their tokens from the map; the sheet keeps them
   helper.py grid F              save a map picture to F with each square's column,row drawn on it (needs Pillow)
@@ -87,14 +89,17 @@ const character = async () => {
   const id = location.pathname.match(/characters\/(\d+)/)[1];
   return (await (await fetch('https://character-service.dndbeyond.com/character/v5/character/' + id, { headers: { Authorization: 'Bearer ' + token } })).json()).data;
 };
-const extras = async () => (await character()).creatures.map(c => ({ id: c.id, name: c.name, ac: c.definition.armorClass, group: c.groupId }));
+// label is the first word of the name when it looks like A1, kind is from the creature type.
+const extras = async () => (await character()).creatures.map(c => ({ id: c.id, name: c.name, ac: c.definition.armorClass, group: c.groupId,
+  label: /^[A-Z]+\d+$/.test((c.name || '').split(' ')[0]) ? c.name.split(' ')[0] : null,
+  kind: /zombie/i.test(c.definition.name) ? 'zombie' : /skeleton/i.test(c.definition.name) ? 'skeleton' : null }));
 const openTab = async name => { (await until(() => [...document.querySelectorAll('[role=tab],[role=radio],button')].find(b => text(b).toLowerCase() === name))).click(); await w(1000); };
 const rows = () => [...document.querySelectorAll('.ct-extra-row')];
 const rowName = r => bare(text(r).split('\n')[0]);
 const openRow = r => (r.querySelector('.ct-extra-row__primary') || r).click();
 const leaf = t => [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && bare(e.textContent) === t);
 const hpBox = () => { let b = leaf('Max HP')[0]; while (b && !b.querySelector('input')) b = b.parentElement; return b?.querySelector('input'); };
-const nameBox = () => { for (let p = leaf('Max HP')[0]; p; p = p.parentElement) { const i = [...p.querySelectorAll('input')].find(i => i.type === 'text' && /^(Skeleton|[A-Z]+\d+)$/.test(i.value || i.placeholder)); if (i) return i; } };
+const nameBox = () => { for (let p = leaf('Max HP')[0]; p; p = p.parentElement) { const i = [...p.querySelectorAll('input')].find(i => i.type === 'text' && /^(Skeleton|Zombie|[A-Z]+\d+( .*)?)$/.test(i.value || i.placeholder)); if (i) return i; } };
 """
 
 
@@ -119,37 +124,42 @@ def spells():
     print(sum(p for *_, p in book), "prepared;", sum(l > 0 for l, *_ in book), "in the book")
 
 
-def add(labels, max_hp):
+ADD = {"skeleton": {"search": "skeleton", "heading": "Skeleton", "ac": 14},
+       "zombie": {"search": "zombie", "heading": "Zombie", "ac": 8}}
+
+
+def add(labels, max_hp, kind="skeleton"):
+    k = ADD[kind]
     t = Tab("sheet")
     t.send("Page.bringToFront")
     t.send("Page.reload")
     time.sleep(8)
     t.widen()
     before = t.run("return await extras()")
-    if clash := [c["name"] for c in before if c["name"] in labels]:
+    if clash := [c["name"] for c in before if c["label"] in labels]:
         sys.exit(f"already there: {clash}")
-    if any(c["group"] == 6 and not c["name"] for c in before):
-        sys.exit("there is an unnamed summoned skeleton already; name or delete it first")
+    if any(c["group"] == 6 and (not c["name"] or c["name"] in ("Skeleton", "Zombie")) for c in before):
+        sys.exit("there is an unnamed summoned skeleton or zombie already; name or delete it first")
     t.run("""await openTab('extras');
       [...document.querySelectorAll('button,[role=button]')].find(b => /manage extras/i.test(text(b))).click();
       const pane = () => document.querySelector('.ct-extra-manage-pane');
       (await until(() => [...(pane()?.querySelectorAll('input[type=radio]') || [])].find(r => (r.closest('label') || r.parentElement).textContent.trim() === 'Summoned'))).click();
       const i = await until(() => [...pane().querySelectorAll('input[type=search]')].find(i => /Name, Type/.test(i.placeholder)));
       await w(1000);
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'skeleton');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, """ + json.dumps(k["search"]) + """);
       i.dispatchEvent(new Event('input', { bubbles: true }));
       await w(2000);""")
-    for k in range(len(labels)):
+    for n in range(len(labels)):
         # Exactly "Monster Manual": the (2014) one has AC 13 instead of 14.
         # The list loads slowly after a reload, so wait for it.
-        t.run("""const find = () => [...document.querySelectorAll('.ct-extra-manage-pane__extra')].filter(r => text(r.querySelector('.ddbc-collapsible__heading')) === 'Skeleton'
+        t.run("""const find = () => [...document.querySelectorAll('.ct-extra-manage-pane__extra')].filter(r => text(r.querySelector('.ddbc-collapsible__heading')) === """ + json.dumps(k["heading"]) + """
             && [...r.querySelectorAll('[class*=styles_name]')].map(text).join() === 'Monster Manual');
           await until(() => find().length);
           const r = find(), b = r.length === 1 && [...r[0].querySelectorAll('button')].find(b => /^add$/i.test(text(b)));
-          if (!b) throw new Error('found ' + r.length + ' matching skeletons to add');
+          if (!b) throw new Error('found ' + r.length + ' matching rows to add');
           b.click(); await w(2500);""")
         now = t.run("return await extras()")
-        if len(now) != len(before) + k + 1 or now[-1]["ac"] != 14 or now[-1]["group"] != 6:
+        if len(now) != len(before) + n + 1 or now[-1]["ac"] != k["ac"] or now[-1]["group"] != 6:
             sys.exit(f"adding went wrong, look at the sheet: {now[-1]}")
 
     def type_in(value):  # the sheet saves a field when it loses focus
@@ -160,11 +170,11 @@ def add(labels, max_hp):
         time.sleep(0.9)
 
     for label in labels:
-        ok = t.run("""const r = rows().find(r => /Medium Undead/.test(text(r)) && rowName(r) === 'Skeleton'); if (!r) return 'no unnamed row';
+        ok = t.run("""const H = """ + json.dumps(k["heading"]) + """; const r = rows().find(r => /Medium Undead/.test(text(r)) && rowName(r) === H); if (!r) return 'no unnamed row';
           openRow(r); await w(1000);
           if (!hpBox()) { leaf('Customize').pop().click(); await w(700); }
           const x = hpBox(), n = nameBox();
-          if (x?.type !== 'number' || (n?.value || n?.placeholder) !== 'Skeleton') return 'unexpected panel';
+          if (x?.type !== 'number' || (n?.value || n?.placeholder) !== H) return 'unexpected panel';
           x.focus(); x.select(); return true;""")
         if ok is not True:
             sys.exit(f"{label}: {ok}")
@@ -174,27 +184,66 @@ def add(labels, max_hp):
         type_in(label)
     t.run("await openTab('actions');")
     names = [c["name"] for c in t.run("return await extras()")]
-    print("added", *labels) if all(names.count(l) == 1 for l in labels) else sys.exit(f"names did not save correctly: {names}")
+    print("added", kind + "s", *labels) if all(names.count(l) == 1 for l in labels) else sys.exit(f"names did not save correctly: {names}")
+
+
+def rename(dry):
+    roster = {r["label"]: r for r in json.loads((pathlib.Path(__file__).parent / "roster.json").read_text())}
+    t = Tab("sheet")
+    army = [c for c in t.run("return await extras()") if c["label"] and c["kind"]]
+    todo = []
+    for c in army:
+        r = roster.get(c["label"])
+        if not r or c["name"] == f'{c["label"]} {r["name"]}':
+            continue
+        if r["kind"] != c["kind"]:
+            sys.exit(f'{c["label"]} is a {c["kind"]} on the sheet but a {r["kind"]} in roster.json; stopping')
+        todo.append((c, f'{c["label"]} {r["name"]}'))
+    for c, new in todo:
+        print(f'{c["name"]} -> {new}')
+    if dry or not todo:
+        print(len(todo), "to rename" + (" (dry run, nothing changed)" if dry else ""))
+        return
+    # The sheet saves a creature's name with PUT character/v5/creature (CREATURE_DATA_SET: { id, properties }).
+    # Try the flat body first, then { properties }; keep whichever the first rename shows works.
+    shapes = ["flat", "properties"]
+    for c, new in todo:
+        for shape in list(shapes):
+            got = t.run("const c = " + json.dumps({"id": c["id"], "name": new, "shape": shape}) + """;
+              const { token } = await (await fetch('https://auth-service.dndbeyond.com/v1/cobalt-token', { method: 'POST', credentials: 'include' })).json();
+              const characterId = Number(location.pathname.match(/characters\\/(\\d+)/)[1]);
+              const body = c.shape === 'flat' ? { characterId, id: c.id, name: c.name } : { characterId, id: c.id, properties: { name: c.name } };
+              const r = await fetch('https://character-service.dndbeyond.com/character/v5/creature', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+              if (!r.ok) return 'D&D Beyond said ' + r.status;
+              return (await extras()).find(x => String(x.id) === String(c.id))?.name;""")
+            if got == new:
+                shapes = [shape]
+                break
+            if len(shapes) == 1:
+                sys.exit(f'{c["label"]}: rename did not stick ({got!r}); stopping')
+        else:
+            sys.exit(f'{c["label"]}: neither way of renaming worked ({got!r}); stopping')
+        print("renamed", new)
 
 
 def remove(labels):
     t = Tab("sheet")
     t.send("Page.bringToFront")
-    saved = lambda: {c["id"]: c["name"] for c in t.run("return await extras()")}
+    saved = lambda: {c["id"]: c["label"] for c in t.run("return await extras()")}
     now = saved()
     if bad := [l for l in labels if list(now.values()).count(l) != 1]:
         sys.exit(f"not on the sheet exactly once: {bad}")
     t.widen()
     t.run("await openTab('extras');")
     for label in labels:
-        done = t.run("const L = " + json.dumps(label) + """; const r = rows().filter(r => rowName(r) === L);
+        done = t.run("const L = " + json.dumps(label) + """; const r = rows().filter(r => rowName(r).split(' ')[0] === L);
           if (r.length !== 1) return r.length + ' rows';
           openRow(r[0]);
           for (let i = 0; i < 30; i++) {
             await w(150);
             const b = [...document.querySelectorAll('button')].filter(b => /^delete$/i.test(text(b)));
             const lines = b.length === 1 ? text(b[0].closest('[class*=pane]')).split('\\n').map(bare) : [];
-            if (lines.slice(0, 3).includes(L) && lines.includes('Summoned')) { b[0].click(); await w(1200); return true; }
+            if (lines.slice(0, 3).some(x => x.split(' ')[0] === L) && lines.includes('Summoned')) { b[0].click(); await w(1200); return true; }
           }
           return 'its panel did not open';""")
         if done is not True:
@@ -216,7 +265,7 @@ def own_map(tab):
     """What skel.mjs's filtered reader returns, plus the skeletons' ids and where the squares are."""
     sheet = Tab("sheet")
     owner = sheet.js("location.pathname.match(/characters\\/(\\d+)/)[1]")
-    ids = {c["name"]: str(c["id"]) for c in sheet.run("return await extras()") if re.fullmatch(r"[A-Z]\d+", c["name"] or "")}
+    ids = {c["label"]: str(c["id"]) for c in sheet.run("return await extras()") if c["label"] and c["kind"]}
     # READ returns only this character's tokens: never read the rest, some are hidden by the DM.
     read = re.search(r"const readMap = ownerId => `(.*?)`;\n", SKEL, re.S)[1].replace("${ownerId}", owner)
     seen = tab.js(read)
@@ -338,7 +387,7 @@ def slots(words):
 
 def unmap(labels):
     owner = Tab("sheet").js("location.pathname.match(/characters\\/(\\d+)/)[1]")
-    ids = {c["name"]: str(c["id"]) for c in Tab("sheet").run("return await extras()")}
+    ids = {c["label"]: str(c["id"]) for c in Tab("sheet").run("return await extras()") if c["label"] and c["kind"]}
     if missing := [l for l in labels if l not in ids]:
         sys.exit(f"not on the sheet: {missing} (unmap before remove)")
     # Shared with skel.mjs. READ returns only this character's tokens: never read the rest, some are hidden by the DM.
@@ -365,7 +414,7 @@ def unmap(labels):
             t.send("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left", clickCount=1)
         time.sleep(0.5)
         name = t.js("(() => { let p = document.querySelector('[data-testid=edit-name-button]'); while (p && !p.innerText.trim()) p = p.parentElement; return p?.innerText.trim().split('\\n')[0].replace(/\\*$/, '') ?? ''; })()")
-        if name != label:
+        if name.split(" ")[0] != label:
             sys.exit(f"clicked {label} but the menu says {name!r}; stopping")
         t.js("document.querySelector('[data-testid=delete-button]').click()")
         for _ in range(16):
@@ -394,13 +443,18 @@ if __name__ == "__main__":
         slots(args)
     elif cmd == "spells":
         spells()
+    elif cmd == "rename":
+        rename("--dry" in args)
     elif cmd in ("add", "remove", "unmap"):
-        max_hp = 23
+        kind = "zombie" if cmd == "add" and "--zombie" in args else "skeleton"
+        if "--zombie" in args:
+            args.remove("--zombie")
+        max_hp = 25 if kind == "zombie" else 23
         if cmd == "add" and "--hp" in args:
             i = args.index("--hp")
             max_hp = int(args[i + 1])
             del args[i:i + 2]
         check_labels(args)
-        add(args, max_hp) if cmd == "add" else remove(args) if cmd == "remove" else unmap(args)
+        add(args, max_hp, kind) if cmd == "add" else remove(args) if cmd == "remove" else unmap(args)
     else:
         print(__doc__)

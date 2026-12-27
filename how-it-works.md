@@ -149,7 +149,11 @@ The sheet's own code calls `character-service.dndbeyond.com/character/v5/custom/
 2. `PUT custom/action` with the whole action object from the character data, plus `characterId`, and the fields filled in. For an attack: `statId` (4 is INT), `isProficient`, `rangeId` (1 melee, 2 ranged), `range`, `diceCount`, `diceType`, `fixedValue`, `damageTypeId` (2 piercing, 3 slashing), `displayAsAttack: true`.
 3. Reload the sheet and read the `.ddbc-combat-attack` row. **The sheet adds the stat modifier to the damage on top of `fixedValue`**, so for 1d6 + 8 with INT +5, `fixedValue` is 3.
 
-`skel.mjs` only counts rolls whose action name is `--action` (default "Skeleton Archers - Volley"), so other custom actions don't get mixed into volleys.
+`skel.mjs` counts rolls from two action names, `--action` (default "Skeleton Archers - Volley") and `--slam-action` (default "Zombie Horde - Slam"), so other custom actions don't get mixed into volleys.
+
+### Renaming an Extra
+
+The sheet's code saves a creature's details with `PUT character-service.dndbeyond.com/character/v5/creature`. Its Redux action is `character.CREATURE_DATA_SET` with payload `{ id, properties }` (found 2026-12-26 in the sheet's scripts, next to `creature/hp`, `creature/status`, and POST/DELETE `creature` for adding and removing). `helper.py rename` tries the body `{ characterId, id, name }` first, then `{ characterId, id, properties: { name } }`, reads the name back, and keeps whichever worked. Update this paragraph with the one that works.
 
 ### Adding a named skeleton to Extras
 
