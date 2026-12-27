@@ -79,7 +79,7 @@ To place squads by hand-picked squares: run `helper.py grid FILE` and look at th
 
 Take a picture first (`helper.py grid FILE`), count squares from what it shows, then use `move` or `place`. Take another picture after and tell the user what is newly visible. `move` doesn't know about walls, enemies or other players, so that check is yours. `move back` only works in the same run. If `move` or `form` stops because something else is on a square, don't guess what it is or look it up: it may be a token the DM has hidden. Say only that the move stopped.
 
-The user gives orders in plain words ("send squad C around the tower"). Say what is visible, where everyone went, what it would cost in real turns (30 feet a turn, 60 with Dash), and whether they are still within 60 feet of Nezznar, which orders and the +5 necrotic need. The fog doesn't lift when a skeleton walks in; the DM clears it. Don't spoil a published adventure you recognize.
+The user gives orders in plain words ("send squad C around the tower"). Say what is visible, where everyone went, what it would cost in real turns (30 feet a turn, 60 with Dash), and whether they are still within 60 feet of Nezznar, which orders and the +5 necrotic need. The fog doesn't lift when a skeleton walks in; the DM clears it. Under fog, a player can't click tokens outside the cleared area, so `guard`, `move`, `form` and `helper.py unmap` can't reach them. New tokens land at the view's center, then in a row eastward one square apart; `map` centers the view on Nezznar first, so they land beside him. A big batch can run past the cleared area: place fewer at a time, or ask the DM to clear more. Tested 2026-12-26. Don't spoil a published adventure you recognize.
 
 ## Rules that matter
 

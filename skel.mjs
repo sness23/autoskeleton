@@ -562,6 +562,8 @@ async function placeOnMap(words) {
     const todo = chosen.filter(s => !already.has(String(s.id)));
     if (!todo.length) return console.log('  nothing to add: they are already on the map or destroyed');
     await map.send('Page.bringToFront');
+    const { me } = await map.evaluate(readMap(todo[0].ownerId));
+    if (me) await centerOn(map, me);
     for (const s of todo) {
       await map.evaluate(addToken(s.full, s.owner));
       let ok = false;
@@ -571,6 +573,28 @@ async function placeOnMap(words) {
     }
     console.log(`  ${todo.length} added, ${chosen.length - todo.length} already there`);
   } finally { map.close(); }
+}
+
+// New tokens land where the view is centered. Under fog of war a player can't click tokens outside the cleared
+// area, so center the view on your own token first: then new ones land beside you, where guard can reach them.
+async function centerOn(map, p) {
+  const mouse = mouseOn(map), held = { button: 'left', buttons: 1 };
+  const [w, h] = await map.evaluate('[innerWidth, innerHeight]');
+  const mid = { x: w / 2, y: h / 2 };
+  for (let tries = 0; tries < 6; tries++) {
+    const view = await map.evaluate(VIEW);
+    if (!view) return;
+    const dx = mid.x - (view.x + p.x * view.unit), dy = mid.y - (view.y - p.y * view.unit);
+    if (Math.hypot(dx, dy) < 5) return;
+    // Drag with the pan tool, a third of the screen at most, around the middle so both ends stay on the map.
+    const step = { x: Math.max(-w / 3, Math.min(w / 3, dx)), y: Math.max(-h / 3, Math.min(h / 3, dy)) };
+    const from = { x: mid.x - step.x / 2, y: mid.y - step.y / 2 };
+    await map.evaluate(`document.querySelector('[data-testid=pan-tool]')?.click()`); await sleep(200);
+    await mouse('mouseMoved', from); await mouse('mousePressed', from, { ...held, clickCount: 1 });
+    for (let i = 1; i <= 10; i++) { await mouse('mouseMoved', { x: from.x + step.x * i / 10, y: from.y + step.y * i / 10 }, held); await sleep(25); }
+    await mouse('mouseReleased', { x: from.x + step.x, y: from.y + step.y }, LEFT); await sleep(300);
+    await map.evaluate(`document.querySelector('[data-testid=select-tool]')?.click()`); await sleep(200);
+  }
 }
 
 // Where the map's origin is on screen, and pixels per map unit. The page doesn't expose its camera, so this
