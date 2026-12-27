@@ -1,11 +1,13 @@
 // Volley bookkeeping, no I/O. A roll is {type: 'to hit' | 'damage', total, constant}.
 
-export const newVolley = () => ({ attacks: [], damage: [] });
+// A volley is one unit's attacks: 'skeleton' (Volley) or 'zombie' (Slam).
+export const newVolley = (unit = 'skeleton') => ({ unit, attacks: [], damage: [] });
 
-// A to-hit roll after damage has been rolled starts the next volley.
+// A to-hit roll after damage has been rolled starts the next volley, and so does a roll of the other unit.
 export function addRoll(volley, roll) {
+  if (roll.unit && roll.unit !== volley.unit && (roll.type === 'to hit' || roll.type === 'damage')) volley = newVolley(roll.unit);
   if (roll.type === 'to hit') {
-    const v = volley.damage.length ? newVolley() : volley;
+    const v = volley.damage.length ? newVolley(volley.unit) : volley;
     return { ...v, attacks: [...v.attacks, roll] };
   }
   if (roll.type === 'damage') return { ...volley, damage: [...volley.damage, roll] };
@@ -14,6 +16,8 @@ export function addRoll(volley, roll) {
 
 // What a skeleton really rolls; these replace the flat bonuses rolled by the sheet.
 export const SKELETON = { hitBonus: 5, dmgBonus: 3, necrotic: 5 };
+// A zombie's Slam: +3, 1d8 + 1 bludgeoning, and the same necrotic per hit.
+export const ZOMBIE = { hitBonus: 3, dmgBonus: 1, necrotic: 5 };
 
 export function attackResult(roll, ac, hitBonus) {
   const nat = roll.total - roll.constant;
