@@ -47,15 +47,15 @@ So far this has been the user trying things out, hosting the session from their 
 
 **Armor:** War Caster doesn't give armor training, and a wizard can't cast in armor they aren't trained in. So Mage Armor, plus asking the DM for a **Cloak of Protection** (uncommon, +1 AC and saves): AC 16, or 21 with Shield. Bracers of Defense (rare, +2) also work with Mage Armor. Elven Chain (rare) trains you to wear it and gives 16, but replaces Mage Armor.
 
-**Prepared spells (2026-12-26): the `army` build, 15 of 15.** Swap with `build NAME` in `skel.mjs` on a long rest; `build` lists all six builds. Army is the usual one for fights. The sheet lets you tick more than 15, but the rules don't.
+**Prepared spells (2026-12-26): the `main` build, 15 of 15.** `main` is the user's everyday list, tailored from army: Mirror Image and Hold Monster in, Nystul's Magic Aura and Protection from Energy out. Swap with `build NAME` in `skel.mjs` on a long rest; `build` lists all seven builds. To change main, tick spells on the sheet and `build save main`. The sheet's counter says 15; it lets you tick a 16th (shown in a different color), but that's over the limit. 16 at level 11.
 
 | Level | Spells |
 |---|---|
 | 1 | Mage Armor, Ray of Sickness, Shield |
-| 2 | Misty Step, Nystul's Magic Aura, Wither and Bloom |
-| 3 | Counterspell, Fireball, Protection from Energy, Summon Undead |
+| 2 | Mirror Image, Misty Step, Wither and Bloom |
+| 3 | Counterspell, Fireball, Summon Undead |
 | 4 | Wall of Fire |
-| 5 | Alustriel's Mooncloak, Dawn, Spirit Lantern, Wall of Force |
+| 5 | Alustriel's Mooncloak, Dawn, Hold Monster, Spirit Lantern, Wall of Force |
 
 Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and `shield` commands need Mage Armor and Shield prepared (every build has them).
 
@@ -113,6 +113,13 @@ Always prepared too: Animate Dead, plus Necromancy Adept's five. The `mage` and 
 - **Limits:** the grapple or shove DC is only 11 (STR 13, +2), so strong monsters pass it. Medium zombies can only grab up to Large. Speed 20, so send them a round early. Undead Fortitude often keeps them up at 0 HP.
 - **Web does restrain**, so Web plus zombies covers both.
 - `skel.mjs` only knows skeletons. Zombies would need their own saves, no bludgeoning weakness, Undead Fortitude and a Slam.
+
+**The wagon of the dead (2026-12-26).** Nezznar travels with a wagon of everyone the party killed in the user's old campaign (counted from the XP lists in `~/data/svaults/dnd/levels.md`), ready to raise.
+- **Main zombie: Glasstaff** (Iarno Albrek), his only real friend. The party beheaded him; Grizzik wore the head on his belt, so the body has no head, or Nezznar wants it back.
+- **Humanoids, for zombies (about 143, maybe 130 after double counts):** 88 goblins, 27 bugbears (Nosk, King Grol), 9 Redbrands, 6 hobgoblins, 6 cultists, Brughor the orc, and **5 drow**: the drow brothers and their three companions, killed at Talhundereth in session 14, looking for their father who had joined the cult of the obelisk. In this game they're Nezznar's brothers.
+- **Undead with bodies, for skeletons (about 62):** 22 ghouls (mostly dwarves), 11 ash zombies, 10 revenants, 7 ashenwights, 6 dwarf zombies, 3 skeletons, 2 ogre zombies, 1 wight.
+- **Bigger bones, if allowed:** the ogre, 5 wolves, 10 giant spiders, 6 gricks, the hydra, the beholder Golcuus.
+- **His escapes from the party:** Wave Echo Cave (session 8: Misty Step and Dash, not invisible), and the Talhundereth crypt with the hydra and revenants (session 16, invisible). The party changed their builds to track him after that.
 
 **Lucky (2026-12-23).** Alert was swapped for Lucky, so the background changed from Criminal to Merchant (INT +2, CON +1). DEX lost Criminal's +1, so on 2026-12-24 point buy moved 2 points from CHA (10 to 8) to DEX (13 to 14), keeping AC. 4 Luck Points a long rest: spend one for advantage on any d20 roll, or to give an attack against Nezznar disadvantage. Best use: concentration saves, since there's no War Caster. Initiative is now +2, with no swap.
 
