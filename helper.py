@@ -212,10 +212,18 @@ def rename(dry):
             got = t.run("const c = " + json.dumps({"id": c["id"], "name": new, "shape": shape}) + """;
               const { token } = await (await fetch('https://auth-service.dndbeyond.com/v1/cobalt-token', { method: 'POST', credentials: 'include' })).json();
               const characterId = Number(location.pathname.match(/characters\\/(\\d+)/)[1]);
+              // Everything about this creature except its name, to check the PUT changed nothing else.
+              const rest = d => { const x = d.creatures.find(x => String(x.id) === String(c.id)); if (!x) return null; const { name, ...other } = x;
+                return JSON.stringify([other, d.characterValues.filter(v => String(v.valueId) === String(c.id))]); };
+              const was = rest(await character());
               const body = c.shape === 'flat' ? { characterId, id: c.id, name: c.name } : { characterId, id: c.id, properties: { name: c.name } };
               const r = await fetch('https://character-service.dndbeyond.com/character/v5/creature', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
               if (!r.ok) return 'D&D Beyond said ' + r.status;
-              return (await extras()).find(x => String(x.id) === String(c.id))?.name;""")
+              const now = await character();
+              if (rest(now) !== was) return 'CHANGED: something besides the name changed; look at it on the sheet';
+              return now.creatures.find(x => String(x.id) === String(c.id))?.name;""")
+            if str(got).startswith("CHANGED"):
+                sys.exit(f'{c["label"]}: {got}; stopping')
             if got == new:
                 shapes = [shape]
                 break

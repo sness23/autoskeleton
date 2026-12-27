@@ -1087,8 +1087,8 @@ async function clickMany(which, n, choice) {
   const before = count(), goal = before + n;
   const waitFor = async target => { for (let i = 0; i < 60 && count() < target; i++) await sleep(250); };
   await tab.send('Page.bringToFront'); // hidden tabs may not finish dice rolls
+  const action = ACTION[volley.unit]; // once: a hand roll of the other unit mid-batch mustn't switch buttons
   for (let i = 0; i < n; i++) {
-    const action = ACTION[volley.unit];
     if (!await tab.evaluate(choice ? clickWith(choice, action) : click(which, action))) throw new Error(`cannot see the "${action}" buttons; open the Actions tab on the sheet (no tabs? zoom the browser out)`);
     if (i === 0) {
       await waitFor(before + 1);
