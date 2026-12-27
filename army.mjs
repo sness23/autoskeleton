@@ -1,7 +1,11 @@
-// Skeleton HP bookkeeping, no I/O. A skeleton is {id, name: 'A1', max, removed, temp}.
+// Undead HP bookkeeping, no I/O. One is {id, name: 'A1', max, removed, temp}, plus kind ('skeleton' or 'zombie')
+// and full (the name on the sheet, like 'A1 Nosk') when it comes from the sheet.
 
-const split = name => { const m = /^([A-Z]+)(\d+)$/.exec(name); return m && { squad: m[1], num: Number(m[2]) }; };
-export const isLabel = name => !!split(name ?? '');
+// The label is the first word of the name: 'A1 Nosk' and 'A1' are both A1.
+export const labelOf = name => { const w = String(name ?? '').split(' ')[0]; return /^[A-Z]+\d+$/.test(w) ? w : null; };
+const split = name => { const m = /^([A-Z]+)(\d+)$/.exec(labelOf(name) ?? ''); return m && { squad: m[1], num: Number(m[2]) }; };
+export const isLabel = name => labelOf(name) !== null;
+export const kindOf = definition => /zombie/i.test(definition ?? '') ? 'zombie' : /skeleton/i.test(definition ?? '') ? 'skeleton' : null;
 export const hp = s => Math.max(0, s.max - s.removed);
 export const alive = army => army.filter(s => hp(s) > 0);
 
@@ -15,7 +19,7 @@ export const sortArmy = army => [...army].sort((a, b) => {
 export function pick(army, words) {
   const sorted = sortArmy(army);
   const at = label => {
-    const i = sorted.findIndex(s => s.name === label);
+    const i = sorted.findIndex(s => labelOf(s.name) === label);
     if (i < 0) throw new Error(`no skeleton called ${label}`);
     return i;
   };
@@ -59,15 +63,32 @@ export function damageType(word) {
   return found.length === 1 ? found[0] : null;
 }
 
-// "A1-A5 14" or "A1-A5 14 bludgeoning": the targets, the amount, and the type if one was given.
+// "A1-A5 14", "A1-A5 14 bludgeoning", "Z1 14 crit": the targets, the amount, the type if one was given,
+// and whether the damage came from a critical hit.
 export function splitDamage(words) {
+  const crit = words.length > 1 && words.at(-1)?.toLowerCase() === 'crit';
+  if (crit) words = words.slice(0, -1);
   const number = w => /^-?\d+$/.test(w ?? '');
   const last = words.at(-1);
-  if (number(last)) return { words: words.slice(0, -1), amount: last, type: null };
+  if (number(last)) return { words: words.slice(0, -1), amount: last, type: null, crit };
   if (!number(words.at(-2))) throw new Error('say how much, like: hurt A1 14 (or hurt A1 14 bludgeoning)');
   const type = damageType(last);
   if (!type) throw new Error(`not a damage type: ${last}`);
-  return { words: words.slice(0, -2), amount: words.at(-2), type };
+  return { words: words.slice(0, -2), amount: words.at(-2), type, crit };
+}
+
+// Both are immune to poison; only skeletons take double bludgeoning.
+export const damageFor = (kind, amount, type) => type === 'poison' ? 0 : type === 'bludgeoning' && kind === 'skeleton' ? amount * 2 : amount;
+
+// Undead Fortitude: a zombie that this damage dropped to 0 saves against 5 + the damage taken,
+// unless the damage was radiant or a critical hit.
+export function fortitudeDC(before, after, taken, type, crit) {
+  if (!KINDS[before.kind]?.fortitude || hp(before) === 0 || hp(after) > 0 || type === 'radiant' || crit) return null;
+  return 5 + taken;
+}
+export function applyFortitude(s, die, dc) {
+  const total = die + KINDS.zombie.saves.con, saved = total >= dc;
+  return { s: saved ? { ...s, removed: s.max - 1 } : s, total, saved };
 }
 
 // Skeletons take double bludgeoning and are immune to poison.
@@ -90,17 +111,22 @@ export function grid(army) {
   return lines.join('\n');
 }
 
-// A skeleton's saving throw bonuses (2024 Monster Manual). It is proficient in none.
-export const SAVES = { str: 0, dex: 3, con: 2, int: -2, wis: -1, cha: -3 };
+// Saving throw bonuses (2024 Monster Manual). A skeleton is proficient in none; a zombie in WIS.
+export const KINDS = {
+  skeleton: { saves: { str: 0, dex: 3, con: 2, int: -2, wis: -1, cha: -3 } },
+  zombie: { saves: { str: 1, dex: -2, con: 3, int: -4, wis: 0, cha: -3 }, fortitude: true },
+};
+export const SAVES = KINDS.skeleton.saves;
 
 // Hands out d20s in order: one each, or two each with adv or dis, keeping the better or worse.
+// The bonus is a number, or a function giving each one's bonus.
 export function rollSaves(skeletons, dice, bonus, mode) {
   const each = mode ? 2 : 1;
   if (dice.length !== skeletons.length * each) throw new Error(`expected ${skeletons.length * each} dice, got ${dice.length}`);
   return skeletons.map((s, i) => {
     const mine = dice.slice(i * each, (i + 1) * each);
     const die = mode === 'dis' ? Math.min(...mine) : Math.max(...mine);
-    return { name: s.name, die, total: die + bonus };
+    return { name: s.name, die, total: die + (typeof bonus === 'function' ? bonus(s) : bonus) };
   });
 }
 // Meeting the DC passes. Unlike attacks, a 1 or 20 isn't special.
