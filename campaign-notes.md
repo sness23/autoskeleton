@@ -17,7 +17,7 @@ So far this has been the user trying things out, hosting the session from their 
 ## The army
 
 - 48 skeletons, A1 to E8, all at 23 HP.
-- **Since 2026-12-26: 70 undead.** 60 skeletons (A1–F10, 23 HP) and 10 zombies (Z1–Z10, 25 HP), each named from `roster.json` after someone the party killed in the old campaign, like "A1 Mosk" and "Z1 Glasstaff" (Z2–Z6 are the drow brothers, Z7–Z10 King Grol, Klarg, Brughor, Nosk). Zombies roll `slam` ("Zombie Horde - Slam" on the sheet).
+- **Since 2026-12-26: 70 undead.** 60 skeletons (A1–F10, 23 HP) and 10 zombies (Z1–Z10, 25 HP), each named from `roster.json` after someone the party killed in the old campaign, from the old campaign's maps and XP lists (`~/data/svaults/dnd/named-monsters.md`). A1–C8 are the ones the DM named back then ("A1 Yeemik Ironbelly", "B1 Zarg Fangmire"); C9–F10 never had names at the table, so Nezznar learned them with Speak with Dead ("C9 Harl Venn", a Redbrand). Zombies: Z1 Glasstaff, Z2–Z5 the drow (Nythalyn and Yanthendel Henlifel, Thiala Sharne, Vellios Keethe), Z6 Honna the medusa, Z7–Z10 King Grol, Klarg, Brughor Axe-Biter, Nosk. They are all his "friends" now. Zombies roll `slam` ("Zombie Horde - Slam" on the sheet).
 - On the map they were last packed around Nezznar with `guard`, at column 1, row 2. Four were standing on the tent.
 - `form keep` sends them back to five squads inside the walls.
 
