@@ -17,6 +17,7 @@ So far this has been the user trying things out, hosting the session from their 
 ## The army
 
 - 48 skeletons, A1 to E8, all at 23 HP.
+- **Plan for Sunday 2026-12-27:** 60 skeletons (A1–F10) and 10 zombies (Z1–Z10, 25 HP each), each named from `roster.json` after someone the party killed in the old campaign, like "A1 Mosk" and "Z1 Glasstaff". Zombies roll `slam`.
 - On the map they were last packed around Nezznar with `guard`, at column 1, row 2. Four were standing on the tent.
 - `form keep` sends them back to five squads inside the walls.
 
