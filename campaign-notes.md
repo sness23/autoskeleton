@@ -1,6 +1,22 @@
 # Campaign notes
 
-Where things were left, and advice worked out along the way. Last updated 2026-12-15. The live sheet and map are the truth; check them first.
+Where things were left, and advice worked out along the way. Last updated 2026-12-28. The live sheet and map are the truth; check them first.
+
+## Next session
+
+Sunday 2026-12-27 was cancelled. The next one is hoped for in about two weeks, around Sunday 2027-01-10. Everything is ready and nothing has to be redone:
+
+- **Army:** 70 undead on the sheet (60 skeletons A1–F10, 10 zombies Z1–Z10), all at full HP, all named. On the Old Owl Well map, all 70 are packed around Nezznar with `guard`.
+- **Spells:** the `main` build is prepared (15 of 15). See "Prepared spells" below.
+- **Animate Dead upkeep:** keeping 70 takes 72 maintenance a day, which uses every slot from 3rd to 5th except one 3rd. If game time passes before the fight, that's the day's casting. See `animate-dead.md`.
+
+**On the day:**
+
+1. Open the sheet on Chrome 9222 (Actions tab) and the map on Chrome 9223. Reload the sheet if `skel.mjs` says it isn't linked to the campaign.
+2. `node skel.mjs`, then `hp` to see all 70 standing.
+3. Before any test roll, set the dice tray to "Rolling to DM"; real rolls go to the shared Game Log and can't be undone.
+4. Under fog, clear an area around Nezznar first: tokens can only be moved where the map is revealed. `map` centers the view on Nezznar before placing new tokens.
+5. Skeletons attack with `hit` and `dmg`; zombies with `slam`. Damage to them with `hurt A1-A5 14 bld`.
 
 ## Where we are: Old Owl Well
 
@@ -12,14 +28,13 @@ So far this has been the user trying things out, hosting the session from their 
 - A round tower in the northeast, about 40 feet across. The only gap seen is in its southwest side, about one square wide.
 - 12 zombies inside the tower, seen once the fog was cleared. They may belong to the wizard (a guess), so the plan is to talk first.
 
-**The idea for meeting the wizard:** `form keep`, then `guard E`, so 8 skeletons come along instead of 48. Ask about the tower, and about trading spells. Copying one costs 50 gp and 2 hours per spell level; Nezznar has 34 gp.
+**The idea for meeting the wizard:** `form keep`, then `guard E`, so a squad comes along instead of all 70 (`form keep` was saved with the old 48). Ask about the tower, and about trading spells. Copying one costs 50 gp and 2 hours per spell level; Nezznar has 34 gp.
 
 ## The army
 
-- 48 skeletons, A1 to E8, all at 23 HP.
 - **Since 2026-12-26: 70 undead.** 60 skeletons (A1–F10, 23 HP) and 10 zombies (Z1–Z10, 25 HP), each named from `roster.json` after someone the party killed in the old campaign, from the old campaign's maps and XP lists (`~/data/svaults/dnd/named-monsters.md`). A1–C8 are the ones the DM named back then ("A1 Yeemik Ironbelly", "B1 Zarg Fangmire"); C9–F10 never had names at the table, so Nezznar learned them with Speak with Dead ("C9 Harl Venn", a Redbrand). Zombies: Z1 Glasstaff, Z2–Z5 the drow (Nythalyn and Yanthendel Henlifel, Thiala Sharne, Vellios Keethe), Z6 Honna the medusa, Z7–Z10 King Grol, Klarg, Brughor Axe-Biter, Nosk. They are all his "friends" now. Zombies roll `slam` ("Zombie Horde - Slam" on the sheet).
-- On the map they were last packed around Nezznar with `guard`, at column 1, row 2. Four were standing on the tent.
-- `form keep` sends them back to five squads inside the walls.
+- On 2026-12-26 all 70 were placed on the map and packed around Nezznar with `guard` ("70 skeletons around you"). The formation `named` is saved in `layouts.json`.
+- `form keep` (five squads inside the walls) was saved when there were 48, so it only places A1–E8.
 
 ### Animate Dead per slot (zombies or skeletons)
 

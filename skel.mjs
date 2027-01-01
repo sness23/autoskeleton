@@ -16,7 +16,7 @@ import { CONDITIONS, DISADVANTAGE, parseCond, addCond, clearCond, clearDead, att
 const { values: opt } = parseArgs({ options: {
   ac: { type: 'string' }, bonus: { type: 'string' }, piercing: { type: 'string' }, necrotic: { type: 'string' },
   action: { type: 'string', default: 'Skeleton Archers - Volley' }, 'slam-action': { type: 'string', default: 'Zombie Horde - Slam' },
-  port: { type: 'string', default: '9222' }, 'map-port': { type: 'string', default: '9223' }, help: { type: 'boolean', short: 'h' },
+  port: { type: 'string', default: '9222' }, 'map-port': { type: 'string', default: '9223' }, square: { type: 'string' }, help: { type: 'boolean', short: 'h' },
 } });
 const HELP = `commands:
   hit 62    roll 62 attacks (starts a new volley); plain hit rolls one for each living skeleton
@@ -65,7 +65,7 @@ const HELP = `commands:
   q         quit
 options: --ac N, --bonus N (to-hit, default ${SKELETON.hitBonus}), --piercing N (added to the d6, default ${SKELETON.dmgBonus}),
          --necrotic N (per hit, default ${SKELETON.necrotic}), --action NAME, --slam-action NAME,
-         --port N (sheet's browser, default 9222), --map-port N (map's browser, default 9223)`;
+         --port N (sheet's browser, default 9222), --map-port N (map's browser, default 9223), --square N (one square in map units, if the map's own size is wrong)`;
 if (opt.help) { console.log(HELP); process.exit(0); }
 
 const int = s => { const n = Number(s); if (!Number.isInteger(n)) throw new Error(`not a whole number: ${s}`); return n; };
@@ -661,7 +661,8 @@ async function readSpots(map, chosen) {
   if (scales.length !== 1) throw new Error('cannot tell the size of this map\'s squares');
   const missing = chosen.filter(s => !tokens[s.id]);
   if (missing.length) throw new Error(`not on the map yet: ${missing.map(s => s.name).join(' ')} (use the map command)`);
-  return { me, tokens, scale: scales[0], square: scales[0] * 10 };
+  // --square overrides the size of one square in map units, for maps where tokenScale * 10 doesn't match the grid.
+  return { me, tokens, scale: scales[0], square: opt.square ? Number(opt.square) : scales[0] * 10 };
 }
 
 // Drags each skeleton to its spot, checking its name first. Returns how many moved.
@@ -689,7 +690,7 @@ const LEFT = { button: 'left', clickCount: 1 };
 // The name at the top of the selected token's menu.
 const menuName = map => map.evaluate(`(() => { let p = document.querySelector('[data-testid=edit-name-button]'); while (p && !p.innerText.trim()) p = p.parentElement; return p?.innerText.trim().split('\\n')[0].replace(/\\*$/, '') ?? ''; })()`);
 
-async function dragTo(map, chosen, spots, tokens, square) {
+async function dragTo(map, chosen, spots, tokens, square, { swap = false } = {}) {
   const read = () => map.evaluate(readMap(chosen[0].ownerId));
   lastSpots = { scale: square / 10, chosen, spots: chosen.map(s => tokens[s.id]) };
   await map.send('Page.bringToFront');
@@ -717,6 +718,11 @@ async function dragTo(map, chosen, spots, tokens, square) {
       // D&D Beyond sometimes puts two new tokens on one square. If the top one is also ours to move, move it first.
       const top = todo.find(o => o.s.name === title && near(tokens[o.s.id], tokens[s.id]) && free(o));
       if (top) { ({ s, to } = top); dest = screen(to); }
+      // With swap (guard: any skeleton may take any spot), a stacked one of ours on top takes this spot and gives it its own.
+      else if (swap) {
+        const over = todo.find(o => o.s.name === title && Math.hypot(tokens[o.s.id].x - tokens[s.id].x, tokens[o.s.id].y - tokens[s.id].y) < square);
+        if (over) { const mine = todo[next]; [over.to, mine.to] = [mine.to, over.to]; s = over.s; }
+      }
     }
     // Don't check the destination again here: the token's own menu may cover it until the drag starts.
     if (title !== s.name) throw new Error(`expected ${s.name} at its spot but something else is there, so stopping`);
@@ -763,7 +769,7 @@ async function guard(words) {
     if (!me) throw new Error('your own character is not on the map');
     const going = new Set(chosen.map(s => String(s.id)));
     const taken = Object.keys(tokens).filter(id => !going.has(id)).map(id => tokens[id]);
-    const moved = await dragTo(map, chosen, guardSpots(me, chosen.map(s => tokens[s.id]), taken, square), tokens, square);
+    const moved = await dragTo(map, chosen, guardSpots(me, chosen.map(s => tokens[s.id]), taken, square), tokens, square, { swap: true });
     console.log(`  ${chosen.length} skeletons around you (${moved} moved)`);
   } finally { map.close(); }
 }
